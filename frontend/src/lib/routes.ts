@@ -1,0 +1,24 @@
+// Every app URL in one place, so links never drift apart.
+//   <Link href={routes.report(SAMPLE_ID)}>   ->   /reconciliations/sample/report
+
+// The made-up sample reconciliation lives at this id, e.g. /reconciliations/sample/report.
+// Real reconciliations (from the backend, M5) get database ids instead.
+export const SAMPLE_ID = "sample";
+
+// The view-only share link for the sample report: /share/sample
+export const SAMPLE_SHARE_TOKEN = "sample";
+
+export const routes = {
+  dashboard: "/dashboard",
+  upload: "/reconciliations/new",
+  processing: (id: string) => `/reconciliations/${id}`,
+  review: (id: string) => `/reconciliations/${id}/review`,
+  report: (id: string) => `/reconciliations/${id}/report`,
+  reports: "/reports",
+  reviewHome: "/review", // "Review bills" when there's nothing to review yet
+  share: (token: string) => `/share/${token}`,
+  login: "/login",
+  signup: "/signup",
+  forgotPassword: "/forgot-password",
+  resetPassword: "/reset-password",
+};

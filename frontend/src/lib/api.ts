@@ -1,0 +1,42 @@
+// One small helper for every call to our Express API.
+//
+// The browser always calls "/api/...". next.config.ts forwards those requests
+// to the backend (http://localhost:4000 when coding locally). Because the
+// browser thinks it is talking to the same site, the login cookie just works.
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+type ApiOptions = {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+};
+
+export async function api<T = unknown>(path: string, { method = "GET", body }: ApiOptions = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "include", // send and receive the login cookie
+    });
+  } catch {
+    // fetch only throws when the network itself failed
+    throw new ApiError("Can’t reach GSTMatch right now. Check your connection and try again.", 0);
+  }
+
+  // the backend answers errors as { "error": "message for the user" }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = data?.error ?? "Something went wrong. Please try again.";
+    throw new ApiError(message, response.status);
+  }
+  return data as T;
+}

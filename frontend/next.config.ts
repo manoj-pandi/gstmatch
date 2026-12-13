@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+// Where the Express API runs. Set BACKEND_URL in frontend/.env.local to change it.
+const backendUrl = process.env.BACKEND_URL ?? "http://localhost:4000";
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -11,6 +14,11 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // The browser calls /api/... on this site and Next.js passes it on to the
+  // backend. Same-site requests mean the login cookie needs no CORS setup.
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },
 };
 
