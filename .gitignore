@@ -4,3 +4,6 @@ node_modules
 !.env.example
 .next
 dist
+
+# UI design reference files (kept locally, not committed)
+GSTMatch-design/
