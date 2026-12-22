@@ -3,7 +3,7 @@ import { ComingSoon } from "@/components/app/ComingSoon";
 
 export const metadata: Metadata = { title: "Add a client" };
 
-// Stand-in until M2 Clients builds the real page.
+// Stand-in until Module 2 (Clients) builds the real page.
 export default function Page() {
-  return <ComingSoon title="Add a client" module="M2 Clients" />;
+  return <ComingSoon title="Add a client" module="Module 2: Clients" />;
 }

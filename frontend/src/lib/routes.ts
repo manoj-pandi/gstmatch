@@ -2,7 +2,7 @@
 //   <Link href={routes.report(SAMPLE_ID)}>   ->   /reconciliations/sample/report
 
 // The made-up sample reconciliation lives at this id, e.g. /reconciliations/sample/report.
-// Real reconciliations (from the backend, M5) get database ids instead.
+// Real reconciliations (created by Module 3 uploads) get database ids instead.
 export const SAMPLE_ID = "sample";
 
 // The view-only share link for the sample report: /share/sample

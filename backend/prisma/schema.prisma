@@ -1,0 +1,60 @@
+// Prisma schema for GSTMatch.
+// Each module adds its own models below (see docs/api-plan.md).
+// The connection URL is not here. Prisma 7 reads it from prisma.config.ts.
+
+generator client {
+  // Prisma 7's TypeScript generator. The client is written into src/ so tsc
+  // compiles it with the rest of the app (it's gitignored and rebuilt on deploy).
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  // our tsconfig uses NodeNext, which needs ".js" on relative imports
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Module 1: Auth ----------
+
+enum Role {
+  accountant
+  owner
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  // always stored lowercase, so "Ravi@X.in" and "ravi@x.in" are one account
+  email           String    @unique
+  // null for accounts that only use Google
+  passwordHash    String?
+  role            Role
+  name            String?
+  googleId        String?   @unique
+  // set once we know the person really owns the email (Google login, or a password reset)
+  emailVerifiedAt DateTime?
+  // part of every login cookie; bumping it logs the user out everywhere
+  sessionVersion  Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  resetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // only a SHA-256 hash is stored, so a database leak can't be used to reset passwords
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}

@@ -2,25 +2,47 @@
 
 Every purchase bill, matched to GSTR-2B.
 
-GSTMatch reads purchase bills with AI, matches them against GSTR-2B, and explains every mismatch in plain words, so accountants and small businesses know which tax credit is safe to claim and which supplier to call.
+GSTMatch helps an accountant reconcile GST for many client businesses. Each month, for each client:
+1. Upload GSTR-2B and the purchase bills.
+2. Review the values the AI isn't sure about.
+3. Every bill gets sorted as **Matched**, **Mismatch**, **Missing in 2B** or **Only in 2B**.
+4. Get a report with supplier messages, an Excel/PDF download and a 30-day view-only share link.
 
 > Work in progress: a personal project.
 
 ## Tech stack
 
-- **Frontend:** Next.js, TypeScript, Tailwind CSS
-- **Backend:** Express 5, TypeScript, Prisma, PostgreSQL (Neon)
-- **AI:** Google Gemini Flash
-- **Jobs:** pg-boss
+- **Frontend:** Next.js 16 (App Router), TypeScript, Tailwind CSS 4, deployed on Vercel
+- **Backend:** Express 5, TypeScript, Prisma 7, deployed on Render
+- **Database:** PostgreSQL on Supabase (free tier)
+- **Jobs:** pg-boss (Module 4)
+- **AI:** Google Gemini, free tier, demo data only (Module 6)
 
 ## Project structure
 
-- `frontend/`: Next.js app
-- `backend/`: Express API and background worker
+- `frontend/`: Next.js app. The browser calls `/api/...` and Next.js forwards it to the backend.
+- `backend/`: Express API. See [backend/README.md](backend/README.md).
+- `docs/api-plan.md`: endpoints, tables and pages for every module.
+- `render.yaml`: Render deploy config for the backend.
 
-## Run locally
+## Run locally (Node 24)
 
-```bash
-cd backend && npm install && npm run dev    # http://localhost:4000/api/health
-cd frontend && npm install && npm run dev   # http://localhost:3000
+```powershell
+# terminal 1
+cd backend; npm install; Copy-Item .env.example .env   # then fill in .env
+npm run dev                                            # http://localhost:4000/api/health
+
+# terminal 2
+cd frontend; npm install; npm run dev                  # http://localhost:3000
 ```
+
+## Build plan
+
+0. Setup ✅
+1. Auth ✅ (email + password, Google, forgot/reset password)
+2. Clients
+3. Uploads & parsing
+4. Matching engine
+5. Reports
+6. AI bill reading + Review
+7. Dashboard

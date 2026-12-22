@@ -35,7 +35,11 @@ export async function api<T = unknown>(path: string, { method = "GET", body }: A
   // the backend answers errors as { "error": "message for the user" }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = data?.error ?? "Something went wrong. Please try again.";
+    // A proxy timeout or a sleeping server can answer 5xx without our JSON;
+    // that means "try again", not a problem with what the user typed.
+    const fallback =
+      response.status >= 500 ? "Can’t reach the server right now. Please try again." : "Something went wrong. Please try again.";
+    const message = typeof data?.error === "string" ? data.error : fallback;
     throw new ApiError(message, response.status);
   }
   return data as T;

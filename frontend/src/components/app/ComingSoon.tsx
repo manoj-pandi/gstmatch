@@ -3,7 +3,7 @@ import { buttonStyles } from "@/components/ui/Button";
 
 // A stand-in for app pages that aren't built yet, so links in the sidebar and
 // dashboard land somewhere instead of a 404. Each stand-in page is replaced
-// by the real page in its module (the plan's M2, M3, M6, M7...).
+// by the real page in its module (Modules 2, 3, 5 and 6, see docs/api-plan.md).
 export function ComingSoon({ title, module }: { title: string; module: string }) {
   return (
     <>

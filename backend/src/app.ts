@@ -1,16 +1,30 @@
 import express from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import { errorHandler, notFound } from "./middleware/errorHandler.js";
+import { apiRateLimit } from "./middleware/rateLimit.js";
+import { requestId } from "./middleware/requestId.js";
+import { authRoutes } from "./modules/auth/routes.js";
+import { healthRoutes } from "./modules/health/routes.js";
 
-// build the Express app (no listen here, so tests can use it directly)
+// Builds the Express app without starting it, so tests can call it directly.
 export const app = express();
 
-// security headers, cookie reading and JSON bodies
-app.use(helmet());
-app.use(cookieParser());
-app.use(express.json());
+// Render puts one proxy in front of the app. Trusting exactly one hop makes
+// req.ip the caller's address (used by the rate limit) without letting anyone
+// fake it with their own X-Forwarded-For header.
+app.set("trust proxy", 1);
 
-// quick check that the API is alive
-app.get("/api/health", (req, res) => {
-  res.json({ ok: true });
-});
+app.use(requestId);
+app.use(helmet());
+app.use(apiRateLimit);
+app.use(cookieParser());
+// JSON bodies are small forms. File uploads (Module 3) use multer instead.
+app.use(express.json({ limit: "100kb" }));
+
+app.use("/api/health", healthRoutes);
+app.use("/api/auth", authRoutes);
+
+// these two must stay last
+app.use(notFound);
+app.use(errorHandler);

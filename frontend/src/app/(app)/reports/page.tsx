@@ -3,7 +3,7 @@ import { ComingSoon } from "@/components/app/ComingSoon";
 
 export const metadata: Metadata = { title: "Reports" };
 
-// Stand-in until M9 Reports builds the real page.
+// Stand-in until Module 5 (Reports) builds the real page.
 export default function Page() {
-  return <ComingSoon title="Reports" module="M9 Reports" />;
+  return <ComingSoon title="Reports" module="Module 5: Reports" />;
 }

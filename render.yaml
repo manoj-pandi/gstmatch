@@ -1,0 +1,42 @@
+# Render Blueprint for the GSTMatch API (backend/ folder).
+# Render: New -> Blueprint -> pick this repo. Secret values are asked for once
+# (sync: false) and never stored in this file.
+services:
+  - type: web
+    name: gstmatch-api
+    runtime: node
+    plan: free
+    # closest Render region to India; create the Supabase project in Singapore too
+    region: singapore
+    rootDir: backend
+    # --include=dev: NODE_ENV=production would make npm skip devDependencies,
+    # but the build needs typescript and the prisma CLI
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # The free plan has no pre-deploy step, so migrations run here. migrate deploy
+    # only applies committed migration files and never drops or resets data.
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Render makes a long random value once and keeps it
+      - key: JWT_SECRET
+        generateValue: true
+      # optional: leave empty to turn Google login / reset emails off
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

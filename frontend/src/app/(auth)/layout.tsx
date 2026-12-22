@@ -3,7 +3,8 @@ import Link from "next/link";
 import { LiveMatchDemo } from "@/components/auth/LiveMatchDemo";
 import { Logo } from "@/components/ui/Logo";
 
-// Shared frame for /login and /signup (the "(auth)" folder name is a route
+// Shared frame for /login, /signup, /forgot-password and /reset-password
+// (the "(auth)" folder name is a route
 // group: it groups pages without adding "/auth" to the URL).
 //
 // Desktop: live demo on the left, form on the right.

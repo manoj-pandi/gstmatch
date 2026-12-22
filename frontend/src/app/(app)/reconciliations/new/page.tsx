@@ -3,7 +3,7 @@ import { ComingSoon } from "@/components/app/ComingSoon";
 
 export const metadata: Metadata = { title: "New reconciliation" };
 
-// Stand-in until M3 Upload builds the real page.
+// Stand-in until Module 3 (Uploads) builds the real page.
 export default function Page() {
-  return <ComingSoon title="New reconciliation" module="M3 Upload" />;
+  return <ComingSoon title="New reconciliation" module="Module 3: Uploads" />;
 }

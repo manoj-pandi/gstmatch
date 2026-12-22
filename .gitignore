@@ -4,6 +4,10 @@ node_modules
 !.env.example
 .next
 dist
+*.tsbuildinfo
+
+# Prisma client, rebuilt by `prisma generate` (runs after npm install)
+backend/src/generated/
 
 # UI design reference files (kept locally, not committed)
 GSTMatch-design/

@@ -6,6 +6,8 @@ import { usePreview } from "@/hooks/usePreview";
 import { cn } from "@/lib/cn";
 import { previewHref, type Preview } from "@/lib/preview";
 import { PLACEHOLDER_USER, SAMPLE } from "@/lib/sample-data";
+import { displayName, initialsOf as userInitials } from "@/lib/user";
+import { useCurrentUser } from "./CurrentUser";
 import { NAV_ITEMS, NavIcon, navHref } from "./navItems";
 
 // One sidebar, three shapes (same breakpoints as the design):
@@ -21,7 +23,9 @@ export function SidebarWithPreview() {
 
 export function Sidebar({ preview }: { preview: Preview }) {
   const pathname = usePathname();
+  const { user, logout } = useCurrentUser();
   const isAccountant = preview.role === "accountant";
+  const userName = user ? displayName(user) : PLACEHOLDER_USER.name;
 
   // the business being worked on: the sample one, or a prompt to set one up
   const workspaceName = preview.isSample
@@ -52,7 +56,7 @@ export function Sidebar({ preview }: { preview: Preview }) {
         <span className="sr-only lg:hidden">GSTMatch dashboard</span>
       </Link>
 
-      {/* Which business. For accountants this becomes the client switcher in M2. */}
+      {/* Which business. For accountants this becomes the client switcher in Module 2. */}
       <div
         aria-label={`${workspaceLabel}: ${workspaceName}`}
         className={cn(
@@ -97,15 +101,35 @@ export function Sidebar({ preview }: { preview: Preview }) {
         })}
       </nav>
 
-      {/* who is logged in (a guest until M1) */}
-      <div className="flex items-center gap-2.5 sm:mt-auto sm:border-t sm:border-[#EEF0F3] sm:pt-3 lg:p-3">
-        <span className="inline-flex size-8.5 flex-none items-center justify-center rounded-full bg-brand-tint text-[13px] font-bold text-brand-hover">
-          {PLACEHOLDER_USER.initials}
+      {/* who is logged in ("Guest" for visitors in sample mode) */}
+      <div className="flex items-center gap-2.5 sm:mt-auto sm:flex-col sm:border-t sm:border-[#EEF0F3] sm:pt-3 lg:flex-row lg:p-3">
+        <span
+          title={user?.email}
+          className="inline-flex size-8.5 flex-none items-center justify-center rounded-full bg-brand-tint text-[13px] font-bold text-brand-hover"
+        >
+          {user ? userInitials(userName) : PLACEHOLDER_USER.initials}
         </span>
-        <div className="hidden min-w-0 lg:block">
-          <p className="text-sm font-semibold text-ink">{PLACEHOLDER_USER.name}</p>
+        <div className="hidden min-w-0 flex-1 lg:block">
+          <p className="truncate text-sm font-semibold text-ink">{userName}</p>
           <p className="text-xs text-[#667085]">{isAccountant ? "Accountant" : "Business owner"}</p>
         </div>
+        {user ? (
+          <button
+            type="button"
+            onClick={() => void logout()}
+            title="Log out"
+            aria-label="Log out"
+            className="inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-[10px] text-subtle transition-colors hover:bg-canvas hover:text-ink"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H3" />
+            </svg>
+          </button>
+        ) : (
+          <Link href="/login" className="hidden text-[13px] font-semibold text-brand hover:text-brand-hover lg:inline">
+            Log in
+          </Link>
+        )}
       </div>
     </aside>
   );

@@ -45,7 +45,7 @@ export function SignupForm() {
       <h1 className="heading mt-6 text-[26px] font-bold short:mt-4">Create your free account</h1>
       <p className="mt-1.5 text-[15px] text-subtle">Pick how you’ll use GSTMatch.</p>
 
-      <GoogleButton />
+      <GoogleButton role={role} />
       <OrDivider />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3.5 short:gap-3">

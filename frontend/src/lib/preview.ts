@@ -8,7 +8,7 @@ import type { Role } from "@/lib/schemas/auth";
 // /dashboard?sample=1 from the landing page opens straight into sample mode,
 // and moving between app pages keeps the same preview.
 //
-// Once log in works (M1), `role` will come from the logged-in user instead.
+// For a logged-in user, `role` comes from their account instead (see hooks/usePreview.ts).
 export type Preview = {
   isSample: boolean;
   role: Role;

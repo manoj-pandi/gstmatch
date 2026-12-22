@@ -13,8 +13,8 @@ export const SAMPLE = {
   atRisk: 24_800,
 };
 
-// Until log in exists (M1), app pages greet a guest.
-// M1 replaces this with the logged-in user from /api/auth/me.
+// Shown to visitors who aren't logged in (sample mode), and for a moment while
+// the logged-in user loads from /api/auth/me.
 export const PLACEHOLDER_USER = {
   name: "Guest",
   initials: "G",
