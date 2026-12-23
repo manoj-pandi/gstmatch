@@ -56,7 +56,7 @@ export const CurrentUserProvider = ({ children }: { children: ReactNode }) => {
   const logout = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST" });
     setState({ status: "out", user: null });
-    toast.info("You’re logged out");
+    toast.success("You’re logged out");
     // leaving the app layout unmounts this provider, so nothing from the old session stays
     router.push("/login");
   }, [router]);
