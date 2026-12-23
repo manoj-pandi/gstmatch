@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/app/ComingSoon";
+import { Suspense } from "react";
+import { AddClientBackdrop, AddClientPage } from "@/components/clients/AddClientPage";
 
 export const metadata: Metadata = { title: "Add a client" };
 
-// Stand-in until Module 2 (Clients) builds the real page.
+// /clients/new opens the Add client dialog (the same one the sidebar switcher
+// and the dashboard open). Closing it goes back to the dashboard.
 export default function Page() {
-  return <ComingSoon title="Add a client" module="Module 2: Clients" />;
+  return (
+    <Suspense fallback={<AddClientBackdrop />}>
+      <AddClientPage />
+    </Suspense>
+  );
 }

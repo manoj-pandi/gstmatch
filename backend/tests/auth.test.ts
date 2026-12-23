@@ -53,7 +53,13 @@ describe("sign up", () => {
     const { agent, res } = await signUp("Ravi@Example.in ");
 
     expect(res.status).toBe(201);
-    expect(res.body.user).toEqual({ id: expect.any(String), email: "ravi@example.in", role: "accountant", name: null });
+    expect(res.body.user).toEqual({
+      id: expect.any(String),
+      email: "ravi@example.in",
+      role: "accountant",
+      name: null,
+      currentClientId: null,
+    });
     expect(JSON.stringify(res.body)).not.toContain("passwordHash");
     expect(cookieHeader(res)).toMatch(/session=.+HttpOnly/);
     expect(cookieHeader(res)).toMatch(/SameSite=Lax/);

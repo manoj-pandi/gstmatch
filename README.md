@@ -40,7 +40,7 @@ cd frontend; npm install; npm run dev                  # http://localhost:3000
 
 0. Setup ✅
 1. Auth ✅ (email + password, Google, forgot/reset password)
-2. Clients
+2. Clients ✅
 3. Uploads & parsing
 4. Matching engine
 5. Reports

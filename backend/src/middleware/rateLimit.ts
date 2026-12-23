@@ -30,6 +30,17 @@ export const authRateLimit = rateLimit({
   handler: tooMany("Too many attempts. Please wait 15 minutes and try again."),
 });
 
+// Adding clients, per user (requireAuth runs first). Generous for a person
+// typing in a client list, tight enough to stop a script filling the table.
+export const clientCreateRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.NODE_ENV === "test" ? 1_000 : 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.user ? `client-create:${req.user.id}` : ipKeyGenerator(req.ip ?? "")),
+  handler: tooMany("You've added a lot of clients quickly. Please wait a few minutes."),
+});
+
 // Failed logins per email, so one account can't be guessed at from many IPs
 // (all our traffic arrives through Vercel, so IPs alone are a weak signal).
 // Successful logins don't count.

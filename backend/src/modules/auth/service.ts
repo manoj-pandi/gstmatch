@@ -20,6 +20,7 @@ export const toPublicUser = (user: User): PublicUser => ({
   email: user.email,
   role: user.role,
   name: user.name,
+  currentClientId: user.currentClientId,
 });
 
 // Postgres refused a duplicate value in a unique column (two sign-ups at the same moment)

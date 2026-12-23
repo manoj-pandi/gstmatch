@@ -14,12 +14,15 @@ type CurrentUser = {
   status: "loading" | "in" | "out";
   user: User | null;
   logout: () => Promise<void>;
+  // keep the loaded user in step after a change the API already saved (e.g. the picked client)
+  setCurrentClientId: (clientId: string | null) => void;
 };
 
 const CurrentUserContext = createContext<CurrentUser>({
   status: "loading",
   user: null,
   logout: async () => {},
+  setCurrentClientId: () => {},
 });
 
 export const useCurrentUser = () => useContext(CurrentUserContext);
@@ -56,5 +59,11 @@ export const CurrentUserProvider = ({ children }: { children: ReactNode }) => {
     router.push("/login");
   }, [router]);
 
-  return <CurrentUserContext.Provider value={{ ...state, logout }}>{children}</CurrentUserContext.Provider>;
+  const setCurrentClientId = useCallback((currentClientId: string | null) => {
+    setState((prev) => (prev.user ? { ...prev, user: { ...prev.user, currentClientId } } : prev));
+  }, []);
+
+  return (
+    <CurrentUserContext.Provider value={{ ...state, logout, setCurrentClientId }}>{children}</CurrentUserContext.Provider>
+  );
 };

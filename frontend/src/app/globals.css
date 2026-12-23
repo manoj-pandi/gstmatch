@@ -211,6 +211,32 @@
    =================================================================== */
 
 /* --- forms & clients: forgot password, add client, client switcher --- */
+@theme {
+  --animate-modal: modal 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-drop: drop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop-in: pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  --animate-shake: shake 0.4s ease;
+  --animate-skel: skel 1.6s linear infinite;
+}
+/* the Add client window rises into place */
+@keyframes modal {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+/* the client list unfolds from under the switcher */
+@keyframes drop {
+  from { opacity: 0; transform: scale(0.96) translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+/* "not ready yet": the field wiggles instead of saving */
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+/* loading placeholders: a light band sweeps across */
+@keyframes skel {
+  to { background-position: -200% 0; }
+}
 
 /* --- core flow: upload, processing, review --- */
 

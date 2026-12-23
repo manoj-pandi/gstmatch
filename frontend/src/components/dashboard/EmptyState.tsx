@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button, buttonStyles } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { previewHref, type Preview } from "@/lib/preview";
 import type { Role } from "@/lib/schemas/auth";
 
@@ -31,14 +32,20 @@ const OTHER_STEPS = [
   },
 ];
 
+// The main button, when the page knows better than the default link:
+// open the Add dialog, go to a client's upload page, or wait (still loading).
+export type EmptyStateAction = { label: string; onClick: () => void } | { label: string; href: string } | "loading";
+
 type EmptyStateProps = {
   preview: Preview;
   onTrySample: () => void;
+  action?: EmptyStateAction;
 };
 
-export function EmptyState({ preview, onTrySample }: EmptyStateProps) {
+export function EmptyState({ preview, onTrySample, action }: EmptyStateProps) {
   const content = CONTENT[preview.role];
   const steps = [content.firstStep, ...OTHER_STEPS];
+  const primary = buttonStyles("primary", "md", "px-4.5 py-3");
 
   return (
     <section className="mt-6 flex animate-fade-up flex-wrap items-center gap-6 rounded-[20px] border border-line bg-white p-5.5 sm:gap-10 sm:p-10">
@@ -52,9 +59,17 @@ export function EmptyState({ preview, onTrySample }: EmptyStateProps) {
         <h2 className="heading mt-4.5 text-[26px] font-bold">No reconciliations yet</h2>
         <p className="mt-2.5 max-w-115 text-base leading-relaxed text-subtle">{content.text}</p>
         <div className="mt-6 flex flex-wrap gap-2.5">
-          <Link href={previewHref(content.ctaHref, preview)} className={buttonStyles("primary", "md", "px-4.5 py-3")}>
-            {content.cta}
-          </Link>
+          {action === "loading" ? (
+            <Skeleton className="h-12 w-52 rounded-[10px]" />
+          ) : action && "onClick" in action ? (
+            <Button onClick={action.onClick} className="px-4.5 py-3">
+              {action.label}
+            </Button>
+          ) : (
+            <Link href={action ? action.href : previewHref(content.ctaHref, preview)} className={primary}>
+              {action ? action.label : content.cta}
+            </Link>
+          )}
           <Button variant="secondary" onClick={onTrySample} className="px-4.5 py-3">
             Try with sample data
           </Button>

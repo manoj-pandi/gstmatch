@@ -7,7 +7,8 @@ export const ROLES = ["accountant", "owner"] as const;
 export type Role = (typeof ROLES)[number];
 
 // What the API sends about a user. Never includes the password hash.
-export type PublicUser = { id: string; email: string; role: Role; name: string | null };
+// currentClientId: the client picked in the switcher (Module 2), or null.
+export type PublicUser = { id: string; email: string; role: Role; name: string | null; currentClientId: string | null };
 
 const email = z
   .string({ error: "Enter your email" })

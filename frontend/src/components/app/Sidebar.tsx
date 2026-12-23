@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { usePreview } from "@/hooks/usePreview";
 import { cn } from "@/lib/cn";
 import { previewHref, type Preview } from "@/lib/preview";
-import { PLACEHOLDER_USER, SAMPLE } from "@/lib/sample-data";
+import { PLACEHOLDER_USER } from "@/lib/sample-data";
 import { displayName, initialsOf as userInitials } from "@/lib/user";
+import { ClientSwitcher } from "@/components/clients/ClientSwitcher";
 import { useCurrentUser } from "./CurrentUser";
 import { NAV_ITEMS, NavIcon, navHref } from "./navItems";
 
@@ -26,15 +27,6 @@ export function Sidebar({ preview }: { preview: Preview }) {
   const { user, logout } = useCurrentUser();
   const isAccountant = preview.role === "accountant";
   const userName = user ? displayName(user) : PLACEHOLDER_USER.name;
-
-  // the business being worked on: the sample one, or a prompt to set one up
-  const workspaceName = preview.isSample
-    ? `${SAMPLE.clientName} · Demo`
-    : isAccountant
-      ? "Add your first client"
-      : "Set up your business";
-  const workspaceInitials = preview.isSample ? initialsOf(SAMPLE.clientName) : "+";
-  const workspaceLabel = isAccountant ? "Client" : "Your business";
 
   return (
     <aside
@@ -56,28 +48,8 @@ export function Sidebar({ preview }: { preview: Preview }) {
         <span className="sr-only lg:hidden">GSTMatch dashboard</span>
       </Link>
 
-      {/* Which business. For accountants this becomes the client switcher in Module 2. */}
-      <div
-        aria-label={`${workspaceLabel}: ${workspaceName}`}
-        className={cn(
-          "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-canvas px-2.5 py-1.5",
-          "sm:size-11 sm:flex-none sm:justify-center sm:p-0",
-          "lg:h-auto lg:w-full lg:justify-start lg:px-3 lg:py-2.5",
-        )}
-      >
-        <span className="hidden size-7.5 items-center justify-center rounded-lg bg-brand-tint text-xs font-bold text-brand-hover sm:inline-flex lg:hidden">
-          {workspaceInitials}
-        </span>
-        <span className="min-w-0 flex-1 sm:hidden lg:block">
-          <span className="block text-[11px] tracking-[0.08em] text-[#667085] uppercase">{workspaceLabel}</span>
-          <span className="mt-0.5 block truncate text-sm font-semibold text-ink">{workspaceName}</span>
-        </span>
-        {isAccountant && (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" strokeWidth="2" className="flex-none sm:hidden lg:inline" aria-hidden="true">
-            <path d="M7 9l5-5 5 5M7 15l5 5 5-5" />
-          </svg>
-        )}
-      </div>
+      {/* Which business: the client switcher for accountants, the business for owners */}
+      <ClientSwitcher preview={preview} />
 
       {/* the menu: hidden on phones, where <BottomTabs> takes over */}
       <nav aria-label="App" className="hidden flex-col gap-1 text-sm font-medium sm:flex">
@@ -135,11 +107,3 @@ export function Sidebar({ preview }: { preview: Preview }) {
   );
 }
 
-// "Sri Murugan Hardware" -> "SM"
-function initialsOf(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join("");
-}

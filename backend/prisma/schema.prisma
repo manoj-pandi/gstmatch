@@ -40,7 +40,13 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  // the client picked in the switcher, remembered across devices (Module 2).
+  // The API only ever sets it to one of the user's own clients.
+  currentClientId String? @db.Uuid
+  currentClient   Client? @relation("CurrentClient", fields: [currentClientId], references: [id], onDelete: SetNull)
+
   resetTokens PasswordResetToken[]
+  clients     Client[]             @relation("ClientOwner")
 
   @@map("users")
 }
@@ -57,4 +63,29 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+// ---------- Module 2: Clients ----------
+
+// A business whose GST is reconciled. An accountant has many; a business
+// owner has exactly one (their own). Every query filters by ownerId.
+model Client {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  owner     User     @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(120)
+  // stored normalised (uppercase, no spaces) and already checked by src/lib/gstin.ts
+  gstin     String   @db.Char(15)
+  stateCode String   @db.Char(2)
+  pan       String   @db.Char(10)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  currentFor User[] @relation("CurrentClient")
+
+  // the same GSTIN can belong to two accountants (two firms), but not twice to one
+  @@unique([ownerId, gstin])
+  // the list is "this owner's clients, newest first"; search filters those few hundred rows
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@map("clients")
 }

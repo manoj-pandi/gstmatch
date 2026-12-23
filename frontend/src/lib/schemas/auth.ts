@@ -7,7 +7,8 @@ export const ROLES = ["accountant", "owner"] as const;
 export type Role = (typeof ROLES)[number];
 
 // The logged-in user, as /api/auth/me returns it.
-export type User = { id: string; email: string; role: Role; name: string | null };
+// currentClientId: the client picked in the switcher (Module 2), or null
+export type User = { id: string; email: string; role: Role; name: string | null; currentClientId: string | null };
 
 const email = z.email("Enter a valid email, like you@example.in");
 

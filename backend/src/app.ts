@@ -5,6 +5,7 @@ import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { apiRateLimit } from "./middleware/rateLimit.js";
 import { requestId } from "./middleware/requestId.js";
 import { authRoutes } from "./modules/auth/routes.js";
+import { clientRoutes, meRoutes } from "./modules/clients/routes.js";
 import { healthRoutes } from "./modules/health/routes.js";
 
 // Builds the Express app without starting it, so tests can call it directly.
@@ -24,6 +25,8 @@ app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/clients", clientRoutes);
+app.use("/api/me", meRoutes);
 
 // these two must stay last
 app.use(notFound);

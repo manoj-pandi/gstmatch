@@ -42,25 +42,28 @@ The role decides the wording (replaces `?as=owner` for logged-in users).
 **Email:** Render's free plan blocks SMTP ports, so reset emails use Resend's HTTP API (free tier).
 Without a key, the reset link is printed to the server log in development.
 
-## Module 2: Clients
+## Module 2: Clients ✅
+
+All routes need a login and only ever see the logged-in user’s own clients. Another user’s client id (or a malformed id) answers `404 { error: "Client not found." }`, so ids can’t be probed.
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| GET | `/api/clients` | none | `{ clients: [{ id, name, gstin, stateName, lastPeriod }] }` |
-| POST | `/api/clients` | `{ name, gstin }` | `201 { client }`; `409` if this user already has that GSTIN |
+| GET | `/api/clients?q=` | `q` matches part of the name (any case) or GSTIN | `{ clients: [Client] }`, newest first |
+| POST | `/api/clients` | `{ name, gstin }` | `201 { client }`; `400` bad name/GSTIN; `409` “You’ve already added this GSTIN.”, “Your account already has a business.” (owner) or the 500-client limit |
 | GET | `/api/clients/:id` | none | `{ client }` |
-| PATCH | `/api/clients/:id` | `{ name }` | `{ client }` |
-| POST | `/api/clients/:id/switch` | none | `204` (sets `User.currentClientId`) |
-| GET | `/api/gstin/:gstin/check` | none | `{ valid, stateCode, stateName, pan, error? }`: format + checksum, offline, free |
+| PATCH | `/api/clients/:id` | `{ name?, gstin? }` | `{ client }`; `409` duplicate GSTIN |
+| PUT | `/api/me/current-client` | `{ clientId }` | `{ client }`; sets `User.currentClientId` |
+| GET | `/api/auth/me` | none | `{ user }` now includes `currentClientId` |
 
-An owner account gets one client (their own business), created on first visit.
+`Client` in replies: `{ id, name, gstin, stateCode, stateName, pan, status, createdAt }`. `status` is always `"Not started"` until Module 3.
 
-Adds `User.currentClientId` (FK → Client, nullable) for the client switcher.
+Rules: name 2–120 characters; GSTIN checked by `backend/src/lib/gstin.ts` (format, state code incl. 97/99, official check digit), stored uppercase; a business owner has exactly one client; an accountant at most 500; adding clients is rate-limited to 60 per 15 minutes per user. The first client added becomes the current one. No delete in this module.
 
-**Tables**
-- `Client`: `id` PK, `userId` FK → User, `name`, `gstin`, `stateCode`, `createdAt`, `archivedAt`; unique (`userId`, `gstin`)
+**Tables** (migration `20261223000000_clients`)
+- `clients`: `id` PK, `ownerId` FK → users (cascade), `name`, `gstin`, `stateCode`, `pan`, `createdAt`, `updatedAt`; unique (`ownerId`, `gstin`); index (`ownerId`, `createdAt` desc)
+- `users.currentClientId` FK → clients (set null), only ever set to one of the user’s own clients
 
-**Frontend:** build `/clients/new` (Add client, live GSTIN check) and the client switcher in the sidebar.
+**Frontend:** `ClientsProvider` (list, picked client, one shared Add dialog; never fetches in sample mode), `AddClientDialog` (modal / phone bottom sheet, live GSTIN hint, State + PAN cards, shake, inline server errors, success view), `ClientSwitcher` in the sidebar (search by name or GSTIN, keyboard listbox; owners see their business instead), dashboard heading + empty-state wiring, `/clients/new` opens the same dialog. `frontend/src/lib/gstin.ts` is a copy of the GSTIN rules, kept equal by `backend/tests/gstinParity.test.ts`.
 
 ## Module 3: Uploads & parsing
 
