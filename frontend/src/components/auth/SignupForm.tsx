@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
@@ -8,13 +7,13 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
 import { api } from "@/lib/api";
-import { signupSchema, type SignupValues } from "@/lib/schemas/auth";
+import { signupSchema, type SignupValues, type User } from "@/lib/schemas/auth";
+import { firstNameOf, goAfterLogin } from "@/lib/user";
 import { FormError } from "./FormError";
 import { GoogleButton, OrDivider } from "./GoogleButton";
 import { RolePicker } from "./RolePicker";
 
 export function SignupForm() {
-  const router = useRouter();
   const {
     register,
     handleSubmit,
@@ -33,8 +32,9 @@ export function SignupForm() {
   // Runs only when the role, email and password pass signupSchema.
   async function onSubmit(values: SignupValues) {
     try {
-      await api("/api/auth/signup", { method: "POST", body: values });
-      router.push("/dashboard");
+      const { user } = await api<{ user: User }>("/api/auth/signup", { method: "POST", body: values });
+      const first = firstNameOf(user);
+      goAfterLogin("/dashboard", first ? `Account created. Welcome to GSTMatch, ${first}` : "Account created. Welcome to GSTMatch");
     } catch (error) {
       setError("root", { message: error instanceof Error ? error.message : "Could not create your account." });
     }

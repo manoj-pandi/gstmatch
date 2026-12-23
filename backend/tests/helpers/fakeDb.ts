@@ -2,27 +2,51 @@ import { randomUUID } from "node:crypto";
 
 // A tiny in-memory stand-in for the Prisma client, so tests run without Postgres.
 // It supports only the calls our code makes: findUnique, findFirst, findMany,
-// count, create, update and updateMany; where-filters with equality, OR,
-// { contains, mode: "insensitive" } and compound keys like ownerId_gstin;
-// { increment: n } updates; orderBy createdAt; $transaction and $queryRaw.
+// count, create, createMany, update, updateMany, deleteMany; where-filters with
+// equality, OR, { contains, mode }, { in }, { lt }, compound keys like
+// ownerId_gstin and relation filters like { client: { ownerId } };
+// { increment: n } updates; orderBy one field; cascading deletes like the
+// real foreign keys; $transaction and $queryRaw.
 
 type Row = Record<string, unknown>;
 type Where = Record<string, unknown>;
-type Filter = { contains?: string; mode?: "insensitive" };
+type Filter = { contains?: string; mode?: "insensitive"; in?: unknown[]; lt?: Date | number };
+
+type Table = ReturnType<typeof makeTable>;
+const tables = new Map<string, Table>();
 
 const isFilter = (value: unknown): value is Filter =>
-  typeof value === "object" && value !== null && !(value instanceof Date) && "contains" in value;
+  typeof value === "object" &&
+  value !== null &&
+  !(value instanceof Date) &&
+  !Array.isArray(value) &&
+  ("contains" in value || "in" in value || "lt" in value);
 
-const matches = (row: Row, where: Where): boolean =>
+const compare = (value: unknown) => (value instanceof Date ? value.getTime() : (value as number));
+
+// relations: { name: [other table, foreign key column] }, e.g. { client: ["client", "clientId"] }
+type Relations = Record<string, [string, string]>;
+
+const matches = (row: Row, where: Where, relations: Relations): boolean =>
   Object.entries(where).every(([key, value]) => {
-    if (key === "OR") return (value as Where[]).some((part) => matches(row, part));
+    if (key === "OR") return (value as Where[]).some((part) => matches(row, part, relations));
+    if (relations[key]) {
+      const [tableName, foreignKey] = relations[key];
+      const table = tables.get(tableName);
+      const parent = table?.rows.find((candidate) => candidate.id === row[foreignKey]);
+      return parent !== undefined && table !== undefined && matches(parent, value as Where, table.relations);
+    }
     if (isFilter(value)) {
+      if (value.in) return value.in.includes(row[key]);
+      if (value.lt !== undefined) return compare(row[key]) < compare(value.lt);
       const cell = String(row[key] ?? "");
       const needle = value.contains ?? "";
       return value.mode === "insensitive" ? cell.toLowerCase().includes(needle.toLowerCase()) : cell.includes(needle);
     }
     // compound unique key, e.g. { ownerId_gstin: { ownerId, gstin } }
-    if (key.includes("_") && typeof value === "object" && value !== null) return matches(row, value as Where);
+    if (key.includes("_") && typeof value === "object" && value !== null && !(value instanceof Date)) {
+      return matches(row, value as Where, relations);
+    }
     return row[key] === value;
   });
 
@@ -37,8 +61,16 @@ const applyData = (row: Row, data: Row) => {
 // copies, so code under test can't change stored rows without calling update
 const copy = (row: Row | undefined) => (row ? { ...row } : null);
 
-// Each unique key is one column or a list of columns (like @@unique([a, b])).
-const makeTable = (defaults: () => Row, uniqueKeys: (string | string[])[]) => {
+type TableOptions = {
+  defaults: () => Row;
+  // one column or a list of columns (like @@unique([a, b]))
+  uniqueKeys?: (string | string[])[];
+  relations?: Relations;
+  // deleting a row here also deletes rows there: [table, foreign key] (onDelete: Cascade)
+  cascades?: [string, string][];
+};
+
+const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [] }: TableOptions) => {
   const rows: Row[] = [];
 
   const clashes = (row: Row, others: Row[]) =>
@@ -49,38 +81,66 @@ const makeTable = (defaults: () => Row, uniqueKeys: (string | string[])[]) => {
     });
   const uniqueViolation = () => Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
 
+  const remove = (doomed: Row[]) => {
+    for (const row of doomed) {
+      const index = rows.indexOf(row);
+      if (index !== -1) rows.splice(index, 1);
+      for (const [tableName, foreignKey] of cascades) {
+        const child = tables.get(tableName);
+        child?.removeWhere((candidate) => candidate[foreignKey] === row.id);
+      }
+    }
+    return doomed.length;
+  };
+
+  const insert = (data: Row) => {
+    const row = { ...defaults(), ...data };
+    // behave like a unique index in Postgres
+    if (clashes(row, rows)) throw uniqueViolation();
+    rows.push(row);
+    return row;
+  };
+
   return {
     rows,
-    findUnique: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where))),
-    findFirst: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where))),
-    findMany: async ({ where = {}, orderBy, take }: { where?: Where; orderBy?: { createdAt?: "asc" | "desc" }; take?: number }) => {
-      const found = rows.filter((row) => matches(row, where));
-      if (orderBy?.createdAt) {
-        const sign = orderBy.createdAt === "desc" ? -1 : 1;
-        found.sort((a, b) => sign * ((a.createdAt as Date).getTime() - (b.createdAt as Date).getTime()));
+    relations,
+    removeWhere: (test: (row: Row) => boolean) => remove(rows.filter(test)),
+    findUnique: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where, relations))),
+    findFirst: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where, relations))),
+    findMany: async ({ where = {}, orderBy, take }: { where?: Where; orderBy?: Record<string, "asc" | "desc">; take?: number }) => {
+      const found = rows.filter((row) => matches(row, where, relations));
+      const [field, direction] = Object.entries(orderBy ?? {})[0] ?? [];
+      if (field) {
+        const sign = direction === "desc" ? -1 : 1;
+        found.sort((a, b) => {
+          const x = a[field] instanceof Date ? (a[field] as Date).getTime() : (a[field] as string | number);
+          const y = b[field] instanceof Date ? (b[field] as Date).getTime() : (b[field] as string | number);
+          return x < y ? -sign : x > y ? sign : 0;
+        });
       }
       return found.slice(0, take).map((row) => ({ ...row }));
     },
-    count: async ({ where = {} }: { where?: Where } = {}) => rows.filter((row) => matches(row, where)).length,
-    create: async ({ data }: { data: Row }) => {
-      const row = { ...defaults(), ...data };
-      // behave like a unique index in Postgres
-      if (clashes(row, rows)) throw uniqueViolation();
-      rows.push(row);
-      return copy(row);
+    count: async ({ where = {} }: { where?: Where } = {}) => rows.filter((row) => matches(row, where, relations)).length,
+    create: async ({ data }: { data: Row }) => copy(insert(data)),
+    createMany: async ({ data }: { data: Row[] }) => {
+      data.forEach(insert);
+      return { count: data.length };
     },
     update: async ({ where, data }: { where: Where; data: Row }) => {
-      const row = rows.find((candidate) => matches(candidate, where));
+      const row = rows.find((candidate) => matches(candidate, where, relations));
       if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
       if (clashes({ ...row, ...data }, rows.filter((other) => other !== row))) throw uniqueViolation();
       applyData(row, data);
       return copy(row);
     },
     updateMany: async ({ where, data }: { where: Where; data: Row }) => {
-      const hits = rows.filter((row) => matches(row, where));
+      const hits = rows.filter((row) => matches(row, where, relations));
       hits.forEach((row) => applyData(row, data));
       return { count: hits.length };
     },
+    deleteMany: async ({ where = {} }: { where?: Where } = {}) => ({
+      count: remove(rows.filter((row) => matches(row, where, relations))),
+    }),
   };
 };
 
@@ -89,8 +149,15 @@ let clock = Date.now();
 const nextDate = () => new Date(++clock);
 
 export const createFakeDb = () => {
-  const user = makeTable(
-    () => ({
+  tables.clear();
+  const define = (name: string, options: TableOptions) => {
+    const table = makeTable(options);
+    tables.set(name, table);
+    return table;
+  };
+
+  const user = define("user", {
+    defaults: () => ({
       id: randomUUID(),
       passwordHash: null,
       name: null,
@@ -101,21 +168,56 @@ export const createFakeDb = () => {
       createdAt: nextDate(),
       updatedAt: new Date(),
     }),
-    ["email", "googleId"],
-  );
-  const passwordResetToken = makeTable(() => ({ id: randomUUID(), usedAt: null, createdAt: nextDate() }), ["tokenHash"]);
-  const client = makeTable(() => ({ id: randomUUID(), createdAt: nextDate(), updatedAt: new Date() }), [["ownerId", "gstin"]]);
+    uniqueKeys: ["email", "googleId"],
+    cascades: [["client", "ownerId"], ["passwordResetToken", "userId"], ["purchaseStaging", "ownerId"]],
+  });
+  const passwordResetToken = define("passwordResetToken", {
+    defaults: () => ({ id: randomUUID(), usedAt: null, createdAt: nextDate() }),
+    uniqueKeys: ["tokenHash"],
+  });
+  const client = define("client", {
+    defaults: () => ({ id: randomUUID(), purchaseMapping: null, createdAt: nextDate(), updatedAt: new Date() }),
+    uniqueKeys: [["ownerId", "gstin"]],
+    cascades: [["period", "clientId"]],
+  });
+  const period = define("period", {
+    defaults: () => ({ id: randomUUID(), status: "draft", createdAt: nextDate(), updatedAt: new Date() }),
+    uniqueKeys: [["clientId", "month"]],
+    relations: { client: ["client", "clientId"] },
+    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"]],
+  });
+  const sourceFile = define("sourceFile", {
+    defaults: () => ({
+      id: randomUUID(),
+      status: "saved",
+      rowCount: 0,
+      warningCount: 0,
+      mapping: null,
+      details: null,
+      uploadedAt: nextDate(),
+    }),
+    relations: { period: ["period", "periodId"] },
+    cascades: [["gstr2bInvoice", "sourceFileId"], ["purchaseBill", "sourceFileId"], ["purchaseStaging", "sourceFileId"]],
+  });
+  const gstr2bInvoice = define("gstr2bInvoice", { defaults: () => ({ id: randomUUID() }) });
+  const purchaseBill = define("purchaseBill", { defaults: () => ({ id: randomUUID(), createdAt: nextDate() }) });
+  const purchaseStaging = define("purchaseStaging", {
+    defaults: () => ({ id: randomUUID(), createdAt: nextDate() }),
+    uniqueKeys: ["sourceFileId"],
+  });
 
-  const reset = () => {
-    user.rows.length = 0;
-    passwordResetToken.rows.length = 0;
-    client.rows.length = 0;
-  };
+  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging];
+  const reset = () => all.forEach((table) => (table.rows.length = 0));
 
   const fake = {
     user,
     passwordResetToken,
     client,
+    period,
+    sourceFile,
+    gstr2bInvoice,
+    purchaseBill,
+    purchaseStaging,
     reset,
     // tests run one request at a time, so a transaction is just the callback
     $transaction: async <T>(work: (tx: typeof fake) => Promise<T>) => work(fake),

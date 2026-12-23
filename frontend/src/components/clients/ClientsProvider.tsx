@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useCurrentUser } from "@/components/app/CurrentUser";
 import { api, ApiError } from "@/lib/api";
+import { goToLoginAfterSessionEnd } from "@/lib/session";
 import type { Client } from "@/lib/clients";
 import type { Role } from "@/lib/schemas/auth";
 import { AddClientDialog } from "./AddClientDialog";
@@ -46,11 +47,8 @@ export const useClients = (enabled: boolean) => {
   return context;
 };
 
-// An expired login: back to the login page, then here again.
-const goToLogin = () => {
-  const next = window.location.pathname + window.location.search;
-  window.location.replace(`/login?next=${encodeURIComponent(next)}`);
-};
+// An expired login: back to the login page (with a toast), then here again.
+const goToLogin = goToLoginAfterSessionEnd;
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 

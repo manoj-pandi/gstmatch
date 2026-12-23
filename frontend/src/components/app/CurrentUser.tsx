@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { User } from "@/lib/schemas/auth";
+import { goToLoginAfterSessionEnd } from "@/lib/session";
+import { toast } from "@/lib/toast";
 
 // Who is logged in, for every page inside the app (sidebar, dashboard...).
 // Loaded once from /api/auth/me when the app layout mounts.
@@ -43,8 +45,7 @@ export const CurrentUserProvider = ({ children }: { children: ReactNode }) => {
         // catches visitors with no cookie at all; this catches an outdated one.)
         const isSample = new URLSearchParams(window.location.search).get("sample") === "1";
         if (error instanceof ApiError && error.status === 401 && !isSample) {
-          const next = window.location.pathname + window.location.search;
-          window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+          goToLoginAfterSessionEnd();
         }
       });
     return () => {
@@ -55,6 +56,7 @@ export const CurrentUserProvider = ({ children }: { children: ReactNode }) => {
   const logout = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST" });
     setState({ status: "out", user: null });
+    toast.info("You’re logged out");
     // leaving the app layout unmounts this provider, so nothing from the old session stays
     router.push("/login");
   }, [router]);

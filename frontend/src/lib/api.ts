@@ -4,14 +4,22 @@
 // to the backend (http://localhost:4000 when coding locally). Because the
 // browser thinks it is talking to the same site, the login cookie just works.
 
+// `details` holds the extra facts some errors carry (e.g. which GSTIN a file is for).
 export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public details?: Record<string, unknown>,
   ) {
     super(message);
   }
 }
+
+// The { details } of an error reply, if it has an object there.
+export const detailsOf = (data: unknown): Record<string, unknown> | undefined => {
+  const details = (data as { details?: unknown } | null)?.details;
+  return details && typeof details === "object" ? (details as Record<string, unknown>) : undefined;
+};
 
 type ApiOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -40,7 +48,7 @@ export async function api<T = unknown>(path: string, { method = "GET", body }: A
     const fallback =
       response.status >= 500 ? "Can’t reach the server right now. Please try again." : "Something went wrong. Please try again.";
     const message = typeof data?.error === "string" ? data.error : fallback;
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, detailsOf(data));
   }
   return data as T;
 }

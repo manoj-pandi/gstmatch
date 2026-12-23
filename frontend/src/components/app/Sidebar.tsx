@@ -19,11 +19,12 @@ import { NAV_ITEMS, NavIcon, navHref } from "./navItems";
 
 // Reads the preview from the URL. Must be inside <Suspense> (see usePreview).
 export function SidebarWithPreview() {
-  return <Sidebar preview={usePreview()} />;
+  return <Sidebar preview={usePreview()} pathname={usePathname()} />;
 }
 
-export function Sidebar({ preview }: { preview: Preview }) {
-  const pathname = usePathname();
+// pathname is null in the prerendered placeholder: on a page whose URL has an
+// id (/reconciliations/<id>) the path is only known when the request arrives.
+export function Sidebar({ preview, pathname }: { preview: Preview; pathname: string | null }) {
   const { user, logout } = useCurrentUser();
   const isAccountant = preview.role === "accountant";
   const userName = user ? displayName(user) : PLACEHOLDER_USER.name;
@@ -54,7 +55,7 @@ export function Sidebar({ preview }: { preview: Preview }) {
       {/* the menu: hidden on phones, where <BottomTabs> takes over */}
       <nav aria-label="App" className="hidden flex-col gap-1 text-sm font-medium sm:flex">
         {NAV_ITEMS.map((item) => {
-          const active = item.matches(pathname);
+          const active = pathname !== null && item.matches(pathname);
           return (
             <Link
               key={item.label}

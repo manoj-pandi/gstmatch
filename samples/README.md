@@ -1,0 +1,70 @@
+# Sample files (fake data)
+
+Test files for the Upload page (Module 3) and the matching engine (Module 4).
+**Everything here is made up.** The businesses don't exist. The GSTINs have a correct
+check digit so they pass validation, but the PAN inside each one starts with `ZZ`.
+
+Made by `backend/scripts/makeSamples.ts`. To make them again: `cd backend; npm run samples`.
+
+## Use them with this client
+
+| | |
+|---|---|
+| Client name | anything, e.g. Acme Traders |
+| Client GSTIN | `27AAPFU0939F1ZV` (Maharashtra) |
+| Month | November 2026 |
+
+## Files
+
+| File | What it is |
+|---|---|
+| `gstr2b-nov-2026.json` | GSTR-2B in the portal's JSON layout. 22 documents from 13 suppliers (b2b 20, b2ba 1, cdnr 1), plus 1 ISD document that we don't read yet. Total ITC ₹2,10,321. |
+| `gstr2b-nov-2026.xlsx` | The same GSTR-2B as a portal-style Excel file: Read me, ITC Available, B2B, B2BA, B2B-CDNR and ISD sheets with two-row merged headings. Gives the same numbers as the JSON. |
+| `purchase-register-nov-2026.xlsx` | The client's purchase register: 24 bills. Two title rows, headings in row 4, dd/mm/yyyy date cells, and a blank row after the 12th bill. |
+| `purchase-register-nov-2026.csv` | The same 24 bills as CSV. A title line, amounts written as `"1,23,456.00"`, dd/mm/yyyy text dates, and one blank line. |
+
+> GSTR-2B Excel import is based on the portal's known layout; JSON is the recommended format.
+
+The register's column names differ from ours on purpose (`Party GSTIN/UIN`, `Bill No.`, `Bill Date`,
+`Assessable Value`, `IGST Amt`, `Bill Amount` …), so the column check has something to do.
+
+## Suppliers
+
+| | GSTIN | Name |
+|---|---|---|
+| A | 27ZZAFZ1001K1ZB | Zentrix Paint House |
+| B | 27ZZBFQ2002L1ZE | Quillon Steel Traders |
+| C | 29ZZCCB3003M1ZP | Brightwick Cement Co |
+| D | 27ZZDFN4004N1Z5 | Novaloom Textiles |
+| E | 33ZZEFT5005P1ZY | Tarnell Hardware Supply |
+| F | 27ZZFCO6006Q1ZW | Ombrel Electricals |
+| G | 24ZZGFV7007R1ZJ | Velmora Plywood |
+| H | 27ZZHFK8008S1ZI | Kestral Pipes & Fittings |
+| I | 27ZZIFL9009T1ZB | Larkspur Logistics |
+| J | 27ZZJCP1010U1ZX | Pinecrest Packaging |
+| K | 07ZZKFI1111V1ZV | Ironvale Fasteners |
+| L | 27ZZLFS1212W1ZE | Saffronfield Agencies |
+| M | 27ZZMCG1313X1ZR | Glimmer Glass Works |
+| N | 27ZZNFN1414Y1Z9 | Northwind Tools Mart |
+| O | 27ZZOFT1515Z1ZY | Tamarind Office Supplies (only in the books, with a typo in the GSTIN) |
+
+## Cases built in
+
+**Module 4 (matching):**
+
+| Case | Where |
+|---|---|
+| Exact matches | most bills, e.g. ZPH/26-27/0311, BWC-7781, OE/4410 |
+| Same invoice, written differently | 2B `INV/2026/0412` vs books `INV-2026-0412`; 2B `0098` vs books `98` |
+| ₹0.40 rounding gap | NT/1189: the books have CGST and SGST ₹1,372.70 each, the 2B has ₹1,372.50 each |
+| Wrong tax amount | THS-2026-131: books IGST ₹5,040 (12%), 2B ₹7,560 (18%) |
+| Missing in 2B (supplier hasn't filed) | Larkspur LL/2026/771 and LL/2026/802 |
+| Only in 2B (not in the books) | KPF-3321 (Kestral), and credit note CN-0007 (Ombrel) |
+| October bill filed in November | PP-0998, dated 28-10-2026, in the November 2B |
+| Amended invoice (b2ba) | GG/1102A, which replaces GG/1102 |
+| ITC not available | SA/889 (reason P) |
+
+**Module 3 (row warnings).** Exactly 3 rows get a warning (xlsx rows 19, 28, 29; csv rows 17, 26, 27):
+- PP-0998 is dated outside November 2026.
+- TOS-404 has an invalid supplier GSTIN (wrong last character).
+- One Zentrix bill has no invoice number.

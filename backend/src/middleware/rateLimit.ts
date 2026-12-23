@@ -56,3 +56,14 @@ export const loginEmailRateLimit = rateLimit({
   },
   handler: tooMany("Too many wrong passwords for this email. Wait 15 minutes, or reset your password."),
 });
+
+// File uploads, per user. Reading a file is the most expensive thing the API
+// does, so a script can't keep the server busy with them.
+export const uploadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.NODE_ENV === "test" ? 1_000 : 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.user ? `upload:${req.user.id}` : ipKeyGenerator(req.ip ?? "")),
+  handler: tooMany("That's a lot of uploads in a short time. Please wait a few minutes."),
+});

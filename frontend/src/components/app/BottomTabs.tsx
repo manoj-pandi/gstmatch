@@ -12,16 +12,15 @@ import { NAV_ITEMS, NavIcon, navHref } from "./navItems";
 
 // Reads the preview from the URL. Must be inside <Suspense> (see usePreview).
 export function BottomTabsWithPreview() {
-  return <BottomTabs preview={usePreview()} />;
+  return <BottomTabs preview={usePreview()} pathname={usePathname()} />;
 }
 
-export function BottomTabs({ preview }: { preview: Preview }) {
-  const pathname = usePathname();
-
+// pathname is null in the prerendered placeholder (see Sidebar.tsx).
+export function BottomTabs({ preview, pathname }: { preview: Preview; pathname: string | null }) {
   return (
     <nav aria-label="App" className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white px-1.5 pt-1 pb-2 sm:hidden">
       {NAV_ITEMS.map((item) => {
-        const active = item.matches(pathname);
+        const active = pathname !== null && item.matches(pathname);
         return (
           <Link
             key={item.label}

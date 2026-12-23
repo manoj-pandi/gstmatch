@@ -34,7 +34,8 @@ const toStatusAndMessage = (error: unknown): { status: number; message: string }
 };
 
 // The one place errors become responses. Always { error: "message" }, which is
-// what frontend/src/lib/api.ts reads. Stack traces go to the log, never the reply.
+// what frontend/src/lib/api.ts reads, plus `details` when an HttpError has them.
+// Stack traces go to the log, never the reply.
 export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   // the response already started streaming; let Express close the connection
   if (res.headersSent) return next(error);
@@ -42,5 +43,6 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   const { status, message } = toStatusAndMessage(error);
   if (status >= 500) console.error(`[${req.id}] ${req.method} ${req.originalUrl}`, error);
 
-  res.status(status).json({ error: message });
+  const details = error instanceof HttpError ? error.details : undefined;
+  res.status(status).json(details ? { error: message, details } : { error: message });
 };

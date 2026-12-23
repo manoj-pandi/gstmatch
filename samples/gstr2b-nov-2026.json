@@ -1,0 +1,698 @@
+{
+  "chksum": "demo-file-not-a-real-checksum",
+  "data": {
+    "gstin": "27AAPFU0939F1ZV",
+    "rtnprd": "112026",
+    "version": "1.0",
+    "gendt": "14-12-2026",
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "27ZZAFZ1001K1ZB",
+          "trdnm": "Zentrix Paint House",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "ZPH/26-27/0311",
+              "typ": "R",
+              "dt": "03-11-2026",
+              "val": 57230,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 48500,
+                  "igst": 0,
+                  "cgst": 4365,
+                  "sgst": 4365,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "ZPH/26-27/0342",
+              "typ": "R",
+              "dt": "17-11-2026",
+              "val": 15045,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 12750,
+                  "igst": 0,
+                  "cgst": 1147.5,
+                  "sgst": 1147.5,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZBFQ2002L1ZE",
+          "trdnm": "Quillon Steel Traders",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "INV/2026/0412",
+              "typ": "R",
+              "dt": "05-11-2026",
+              "val": 147500,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 125000,
+                  "igst": 0,
+                  "cgst": 11250,
+                  "sgst": 11250,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "INV/2026/0437",
+              "typ": "R",
+              "dt": "21-11-2026",
+              "val": 101952,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 86400,
+                  "igst": 0,
+                  "cgst": 7776,
+                  "sgst": 7776,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "29ZZCCB3003M1ZP",
+          "trdnm": "Brightwick Cement Co",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "BWC-7781",
+              "typ": "R",
+              "dt": "02-11-2026",
+              "val": 268800,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 28,
+                  "txval": 210000,
+                  "igst": 58800,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "BWC-7802",
+              "typ": "R",
+              "dt": "12-11-2026",
+              "val": 134400,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 28,
+                  "txval": 105000,
+                  "igst": 29400,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "BWC-7840",
+              "typ": "R",
+              "dt": "26-11-2026",
+              "val": 67200,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 28,
+                  "txval": 52500,
+                  "igst": 14700,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZDFN4004N1Z5",
+          "trdnm": "Novaloom Textiles",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "NT/1189",
+              "typ": "R",
+              "dt": "08-11-2026",
+              "val": 17995,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 15250,
+                  "igst": 0,
+                  "cgst": 1372.5,
+                  "sgst": 1372.5,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "33ZZEFT5005P1ZY",
+          "trdnm": "Tarnell Hardware Supply",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "THS-2026-118",
+              "typ": "R",
+              "dt": "06-11-2026",
+              "val": 39648,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 33600,
+                  "igst": 6048,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "THS-2026-131",
+              "typ": "R",
+              "dt": "19-11-2026",
+              "val": 49560,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 42000,
+                  "igst": 7560,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZFCO6006Q1ZW",
+          "trdnm": "Ombrel Electricals",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "OE/4410",
+              "typ": "R",
+              "dt": "04-11-2026",
+              "val": 32804,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 27800,
+                  "igst": 0,
+                  "cgst": 2502,
+                  "sgst": 2502,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "OE/4466",
+              "typ": "R",
+              "dt": "23-11-2026",
+              "val": 11092,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 9400,
+                  "igst": 0,
+                  "cgst": 846,
+                  "sgst": 846,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "24ZZGFV7007R1ZJ",
+          "trdnm": "Velmora Plywood",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "VP/2627/055",
+              "typ": "R",
+              "dt": "10-11-2026",
+              "val": 75520,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 64000,
+                  "igst": 11520,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZHFK8008S1ZI",
+          "trdnm": "Kestral Pipes & Fittings",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "KPF-3321",
+              "typ": "R",
+              "dt": "14-11-2026",
+              "val": 22302,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 18900,
+                  "igst": 0,
+                  "cgst": 1701,
+                  "sgst": 1701,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZJCP1010U1ZX",
+          "trdnm": "Pinecrest Packaging",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "PP-0998",
+              "typ": "R",
+              "dt": "28-10-2026",
+              "val": 25088,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 12,
+                  "txval": 22400,
+                  "igst": 0,
+                  "cgst": 1344,
+                  "sgst": 1344,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "07ZZKFI1111V1ZV",
+          "trdnm": "Ironvale Fasteners",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "0098",
+              "typ": "R",
+              "dt": "11-11-2026",
+              "val": 36816,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 31200,
+                  "igst": 5616,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "0105",
+              "typ": "R",
+              "dt": "24-11-2026",
+              "val": 17228,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 14600,
+                  "igst": 2628,
+                  "cgst": 0,
+                  "sgst": 0,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZLFS1212W1ZE",
+          "trdnm": "Saffronfield Agencies",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "SA/889",
+              "typ": "R",
+              "dt": "13-11-2026",
+              "val": 8850,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "N",
+              "rsn": "P",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 7500,
+                  "igst": 0,
+                  "cgst": 675,
+                  "sgst": 675,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZNFN1414Y1Z9",
+          "trdnm": "Northwind Tools Mart",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "NTM-5012",
+              "typ": "R",
+              "dt": "09-11-2026",
+              "val": 13216,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 11200,
+                  "igst": 0,
+                  "cgst": 1008,
+                  "sgst": 1008,
+                  "cess": 0
+                }
+              ]
+            },
+            {
+              "inum": "NTM-5047",
+              "typ": "R",
+              "dt": "27-11-2026",
+              "val": 27671,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 23450,
+                  "igst": 0,
+                  "cgst": 2110.5,
+                  "sgst": 2110.5,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "b2ba": [
+        {
+          "ctin": "27ZZMCG1313X1ZR",
+          "trdnm": "Glimmer Glass Works",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "inv": [
+            {
+              "inum": "GG/1102A",
+              "typ": "R",
+              "oinum": "GG/1102",
+              "oidt": "05-11-2026",
+              "dt": "05-11-2026",
+              "val": 23364,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 19800,
+                  "igst": 0,
+                  "cgst": 1782,
+                  "sgst": 1782,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cdnr": [
+        {
+          "ctin": "27ZZFCO6006Q1ZW",
+          "trdnm": "Ombrel Electricals",
+          "supfildt": "11-12-2026",
+          "supprd": "112026",
+          "nt": [
+            {
+              "ntnum": "CN-0007",
+              "typ": "C",
+              "suptyp": "R",
+              "dt": "25-11-2026",
+              "val": 2360,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 2000,
+                  "igst": 0,
+                  "cgst": 180,
+                  "sgst": 180,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "isd": [
+        {
+          "doclist": [
+            {
+              "doctyp": "I",
+              "docnum": "ISD-77",
+              "docdt": "09-11-2026",
+              "itcelg": "Y",
+              "igst": 900,
+              "cgst": 0,
+              "sgst": 0,
+              "cess": 0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

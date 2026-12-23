@@ -9,6 +9,7 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { Spinner } from "@/components/ui/Spinner";
 import { api } from "@/lib/api";
 import { resetPasswordSchema, type ResetPasswordValues } from "@/lib/schemas/auth";
+import { toast } from "@/lib/toast";
 import { FormError } from "./FormError";
 
 // Reads ?token= from the reset link. Must be inside <Suspense>.
@@ -29,7 +30,8 @@ export const ResetPasswordForm = ({ token }: { token?: string | null }) => {
   const onSubmit = async ({ password }: ResetPasswordValues) => {
     try {
       await api("/api/auth/reset-password", { method: "POST", body: { token, password } });
-      router.push("/login?reset=1");
+      toast.success("Password changed. Log in with your new password");
+      router.push("/login");
     } catch (error) {
       setError("root", { message: error instanceof Error ? error.message : "Could not change your password." });
     }

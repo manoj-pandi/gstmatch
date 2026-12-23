@@ -14,7 +14,7 @@ import { DEFAULT_PREVIEW } from "@/lib/preview";
 //
 // The sidebar and tabs read ?sample= and ?as= from the URL, which Next.js only
 // allows inside <Suspense>. The fallback is the same component with the default
-// preview, so the server-rendered HTML already looks right.
+// preview and no highlighted item, so the server-rendered HTML already looks right.
 //
 // CurrentUserProvider loads the logged-in user once for everything inside;
 // ClientsProvider adds their clients, the picked one and the Add client dialog.
@@ -23,13 +23,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <CurrentUserProvider>
       <ClientsProvider>
         <div className="flex min-h-screen flex-col bg-canvas sm:flex-row">
-          <Suspense fallback={<Sidebar preview={DEFAULT_PREVIEW} />}>
+          <Suspense fallback={<Sidebar preview={DEFAULT_PREVIEW} pathname={null} />}>
             <SidebarWithPreview />
           </Suspense>
 
           <main className="min-w-0 flex-1 px-4 pt-4 pb-6 sm:px-6 sm:pt-5 sm:pb-10 lg:px-8 lg:pt-6">{children}</main>
 
-          <Suspense fallback={<BottomTabs preview={DEFAULT_PREVIEW} />}>
+          <Suspense fallback={<BottomTabs preview={DEFAULT_PREVIEW} pathname={null} />}>
             <BottomTabsWithPreview />
           </Suspense>
         </div>

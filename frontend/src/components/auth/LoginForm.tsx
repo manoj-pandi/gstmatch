@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
@@ -9,10 +9,9 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { Spinner } from "@/components/ui/Spinner";
 import { TextField } from "@/components/ui/TextField";
 import { api } from "@/lib/api";
-import { loginSchema, type LoginValues } from "@/lib/schemas/auth";
-import { safeNextPath } from "@/lib/user";
+import { loginSchema, type LoginValues, type User } from "@/lib/schemas/auth";
+import { firstNameOf, goAfterLogin, safeNextPath } from "@/lib/user";
 import { FormError } from "./FormError";
-import { FormNotice } from "./FormNotice";
 import { GoogleButton, OrDivider } from "./GoogleButton";
 
 // Messages for ?error=... (set by the backend when Google login goes wrong).
@@ -25,17 +24,15 @@ const GOOGLE_ERRORS: Record<string, string> = {
 type LoginFormProps = {
   next?: string | null; // where to go after logging in (?next=)
   error?: string | null; // ?error=
-  wasReset?: boolean; // ?reset=1, after choosing a new password
 };
 
-// Reads ?next=, ?error= and ?reset= from the URL. Must be inside <Suspense>.
+// Reads ?next= and ?error= from the URL. Must be inside <Suspense>.
 export const LoginFormWithParams = () => {
   const params = useSearchParams();
-  return <LoginForm next={params.get("next")} error={params.get("error")} wasReset={params.get("reset") === "1"} />;
+  return <LoginForm next={params.get("next")} error={params.get("error")} />;
 };
 
-export const LoginForm = ({ next, error, wasReset }: LoginFormProps) => {
-  const router = useRouter();
+export const LoginForm = ({ next, error }: LoginFormProps) => {
   const {
     register,
     handleSubmit,
@@ -46,8 +43,9 @@ export const LoginForm = ({ next, error, wasReset }: LoginFormProps) => {
   // Runs only when the email and password pass loginSchema.
   const onSubmit = async (values: LoginValues) => {
     try {
-      await api("/api/auth/login", { method: "POST", body: values });
-      router.push(safeNextPath(next));
+      const { user } = await api<{ user: User }>("/api/auth/login", { method: "POST", body: values });
+      const first = firstNameOf(user);
+      goAfterLogin(safeNextPath(next), first ? `Welcome back, ${first}` : "Welcome back");
     } catch (loginError) {
       // "root" is react-hook-form's place for an error about the whole form
       setError("root", { message: loginError instanceof Error ? loginError.message : "Could not log in." });
@@ -59,11 +57,6 @@ export const LoginForm = ({ next, error, wasReset }: LoginFormProps) => {
       <h1 className="heading mt-6 text-[26px] font-bold short:mt-4">Welcome back</h1>
       <p className="mt-1.5 text-[15px] text-subtle">Log in to see this month’s matches.</p>
 
-      {wasReset && (
-        <div className="mt-4">
-          <FormNotice message="Password changed. Log in with your new password." />
-        </div>
-      )}
       {error && GOOGLE_ERRORS[error] && (
         <div className="mt-4">
           <FormError message={GOOGLE_ERRORS[error]} />

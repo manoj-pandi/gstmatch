@@ -45,8 +45,9 @@ model User {
   currentClientId String? @db.Uuid
   currentClient   Client? @relation("CurrentClient", fields: [currentClientId], references: [id], onDelete: SetNull)
 
-  resetTokens PasswordResetToken[]
-  clients     Client[]             @relation("ClientOwner")
+  resetTokens     PasswordResetToken[]
+  clients         Client[]             @relation("ClientOwner")
+  stagedPurchases PurchaseStaging[]
 
   @@map("users")
 }
@@ -81,11 +82,181 @@ model Client {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  currentFor User[] @relation("CurrentClient")
+  // the purchase register columns confirmed last time ({ field: header text }),
+  // suggested again next month (Module 3)
+  purchaseMapping Json?
+
+  currentFor User[]   @relation("CurrentClient")
+  periods    Period[]
 
   // the same GSTIN can belong to two accountants (two firms), but not twice to one
   @@unique([ownerId, gstin])
   // the list is "this owner's clients, newest first"; search filters those few hundred rows
   @@index([ownerId, createdAt(sort: Desc)])
   @@map("clients")
+}
+
+// ---------- Module 3: Uploads & parsing ----------
+// Uploaded files are read in memory and thrown away. Only the rows read from
+// them are kept, plus small facts about each file (SourceFile).
+// Money is Decimal(14,2) in rupees: exact, never a float.
+
+enum PeriodStatus {
+  draft // still collecting files
+  ready // has a GSTR-2B and at least one saved purchase file
+  matching // Module 4
+  done // Module 4
+  failed // Module 4
+}
+
+enum SourceFileKind {
+  gstr2b
+  purchase
+}
+
+enum SourceFileStatus {
+  staged // purchase file read, waiting for the user to confirm its columns
+  saved // rows are stored
+}
+
+enum Gstr2bSection {
+  b2b // invoices
+  b2ba // amended invoices
+  cdnr // credit and debit notes
+}
+
+// One client, one month ("2026-11"): the unit that gets reconciled.
+model Period {
+  id        String       @id @default(uuid()) @db.Uuid
+  clientId  String       @db.Uuid
+  client    Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  month     String       @db.Char(7)
+  status    PeriodStatus @default(draft)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  files    SourceFile[]
+  invoices Gstr2bInvoice[]
+  bills    PurchaseBill[]
+
+  @@unique([clientId, month])
+  @@map("periods")
+}
+
+// What we remember about an uploaded file. The file itself is gone.
+model SourceFile {
+  id           String           @id @default(uuid()) @db.Uuid
+  periodId     String           @db.Uuid
+  period       Period           @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  kind         SourceFileKind
+  status       SourceFileStatus @default(saved)
+  originalName String           @db.VarChar(255)
+  size         Int
+  rowCount     Int              @default(0)
+  // purchase files: rows with at least one problem; GSTR-2B: documents skipped
+  warningCount Int              @default(0)
+  // purchase files: the columns used, { field: { column, header } }
+  mapping      Json?
+  // GSTR-2B: counts per section, suppliers, total ITC (so the summary needs no row scan)
+  details      Json?
+  uploadedAt   DateTime         @default(now())
+
+  invoices Gstr2bInvoice[]
+  bills    PurchaseBill[]
+  staging  PurchaseStaging?
+
+  @@index([periodId, kind])
+  // finding staged files older than 24 hours
+  @@index([status, uploadedAt])
+  @@map("source_files")
+}
+
+// One document from GSTR-2B, as the supplier filed it.
+model Gstr2bInvoice {
+  id                   String        @id @default(uuid()) @db.Uuid
+  periodId             String        @db.Uuid
+  period               Period        @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  sourceFileId         String        @db.Uuid
+  sourceFile           SourceFile    @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
+  section              Gstr2bSection
+  supplierGstin        String        @db.VarChar(15)
+  supplierName         String?       @db.VarChar(200)
+  // exactly as filed; Module 4 compares a normalised copy
+  documentNo           String        @db.VarChar(50)
+  documentDate         DateTime      @db.Date
+  // invoice type (R, SEZWP, ...) or note type (C = credit, D = debit)
+  documentType         String?       @db.VarChar(20)
+  // amended invoices (b2ba): the invoice they replace
+  originalDocumentNo   String?       @db.VarChar(50)
+  originalDocumentDate DateTime?     @db.Date
+  placeOfSupply        String?       @db.VarChar(2)
+  reverseCharge        Boolean       @default(false)
+  itcAvailable         Boolean       @default(true)
+  // the portal's reason code or text when ITC isn't available
+  itcReason            String?       @db.VarChar(200)
+  taxableValue         Decimal       @db.Decimal(14, 2)
+  igst                 Decimal       @default(0) @db.Decimal(14, 2)
+  cgst                 Decimal       @default(0) @db.Decimal(14, 2)
+  sgst                 Decimal       @default(0) @db.Decimal(14, 2)
+  cess                 Decimal       @default(0) @db.Decimal(14, 2)
+  invoiceValue         Decimal?      @db.Decimal(14, 2)
+  supplierFiledOn      DateTime?     @db.Date
+  // the supplier's return period, "2026-11"
+  supplierPeriod       String?       @db.Char(7)
+  // row in the Excel sheet (Excel uploads only)
+  sourceRow            Int?
+
+  @@index([periodId, supplierGstin])
+  @@index([sourceFileId])
+  @@map("gstr2b_invoices")
+}
+
+// One row of the user's purchase register.
+model PurchaseBill {
+  id            String     @id @default(uuid()) @db.Uuid
+  periodId      String     @db.Uuid
+  period        Period     @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  sourceFileId  String     @db.Uuid
+  sourceFile    SourceFile @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
+  sourceRow     Int
+  // uppercase, spaces removed; may be invalid (then problems says so)
+  supplierGstin String?    @db.VarChar(30)
+  supplierName  String?    @db.VarChar(200)
+  // exactly as written in the books
+  invoiceNo     String?    @db.VarChar(50)
+  invoiceDate   DateTime?  @db.Date
+  taxableValue  Decimal?   @db.Decimal(14, 2)
+  igst          Decimal    @default(0) @db.Decimal(14, 2)
+  cgst          Decimal    @default(0) @db.Decimal(14, 2)
+  sgst          Decimal    @default(0) @db.Decimal(14, 2)
+  cess          Decimal    @default(0) @db.Decimal(14, 2)
+  total         Decimal?   @db.Decimal(14, 2)
+  // [{ field, message }]: warnings; the row is still kept
+  problems      Json       @default("[]")
+  createdAt     DateTime   @default(now())
+
+  @@index([periodId, supplierGstin])
+  @@index([sourceFileId])
+  @@map("purchase_bills")
+}
+
+// A purchase file between "uploaded" and "columns confirmed": its cells, not
+// the file. Deleted when the rows are saved, or after 24 hours.
+model PurchaseStaging {
+  id           String     @id @default(uuid()) @db.Uuid
+  ownerId      String     @db.Uuid
+  owner        User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sourceFileId String     @unique @db.Uuid
+  sourceFile   SourceFile @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
+  headerRow    Int
+  // string[]
+  headers      Json
+  // [{ row, cells }]: raw cell values (text, numbers, dates as "YYYY-MM-DD")
+  rows         Json
+  expiresAt    DateTime
+  createdAt    DateTime   @default(now())
+
+  @@index([ownerId])
+  @@index([expiresAt])
+  @@map("purchase_staging")
 }

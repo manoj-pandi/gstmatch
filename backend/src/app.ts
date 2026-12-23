@@ -7,6 +7,7 @@ import { requestId } from "./middleware/requestId.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { clientRoutes, meRoutes } from "./modules/clients/routes.js";
 import { healthRoutes } from "./modules/health/routes.js";
+import { clientPeriodRoutes, periodRoutes, purchaseFileRoutes, sourceFileRoutes } from "./modules/uploads/routes.js";
 
 // Builds the Express app without starting it, so tests can call it directly.
 export const app = express();
@@ -20,13 +21,17 @@ app.use(requestId);
 app.use(helmet());
 app.use(apiRateLimit);
 app.use(cookieParser());
-// JSON bodies are small forms. File uploads (Module 3) use multer instead.
+// JSON bodies are small forms. File uploads use multer instead (middleware/receiveFile.ts).
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/clients/:clientId/periods", clientPeriodRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/me", meRoutes);
+app.use("/api/periods", periodRoutes);
+app.use("/api/purchase-files", purchaseFileRoutes);
+app.use("/api/source-files", sourceFileRoutes);
 
 // these two must stay last
 app.use(notFound);

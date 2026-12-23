@@ -10,4 +10,4 @@ dist
 backend/src/generated/
 
 # UI design reference files (kept locally, not committed)
-GSTMatch-design/
+GSTMatch-design*/

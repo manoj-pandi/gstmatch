@@ -7,10 +7,13 @@ its frontend pages (matching the design), the wiring between them, and tests.
 
 - Every path starts with `/api`. The browser calls the Vercel domain; Next.js forwards to Render.
 - JSON in and out. Errors are always `{ "error": "message for the user" }` (read by `frontend/src/lib/api.ts`).
+  Some errors add `details` the page can act on, e.g. a GSTR-2B for the wrong GSTIN:
+  `{ error, details: { code: "gstr2b_wrong_gstin", fileGstin, clientGstin, fileMonth, otherClient? } }`.
+  `otherClient` is only ever one of the logged-in user's own clients.
 - Logged-in user: a signed JWT in an httpOnly, `SameSite=Lax`, `Secure` cookie named `session`.
   First-party thanks to the rewrite, so no CORS.
 - Every query is scoped to the logged-in user. Someone else's id gives `404`, not `403`.
-- IDs: UUIDs. Money: `Decimal(14,2)` in rupees. Month: `period` as `"2026-11"`.
+- IDs: UUIDs. Money: `Decimal(14,2)` in rupees (parsers work in integer paise, so nothing passes through floats). Month: `period` as `"2026-11"`.
 - Uploaded files are read in memory, parsed, and dropped. Only the extracted rows are stored.
 - Table names below are Prisma models; each module adds its own in a migration.
 
@@ -65,33 +68,49 @@ Rules: name 2–120 characters; GSTIN checked by `backend/src/lib/gstin.ts` (for
 
 **Frontend:** `ClientsProvider` (list, picked client, one shared Add dialog; never fetches in sample mode), `AddClientDialog` (modal / phone bottom sheet, live GSTIN hint, State + PAN cards, shake, inline server errors, success view), `ClientSwitcher` in the sidebar (search by name or GSTIN, keyboard listbox; owners see their business instead), dashboard heading + empty-state wiring, `/clients/new` opens the same dialog. `frontend/src/lib/gstin.ts` is a copy of the GSTIN rules, kept equal by `backend/tests/gstinParity.test.ts`.
 
-## Module 3: Uploads & parsing
+## Module 3: Uploads & parsing ✅
+
+One **Period** per client and month holds that month's files and rows.
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/reconciliations` | `{ clientId, period }` | `201 { reconciliation }`, or the existing one for that month |
-| POST | `/api/reconciliations/:id/gstr2b` | multipart `file` (.json or .xlsx) | `{ rows, warnings[] }` |
-| POST | `/api/reconciliations/:id/purchases` | multipart `file` (.xlsx or .csv) | `{ rows, warnings[] }` |
-| DELETE | `/api/reconciliations/:id/:kind` | `kind` = gstr2b \| purchases | `204` (removes those rows) |
-| GET | `/api/reconciliations/:id` | none | `{ reconciliation, counts }` |
+| POST | `/api/clients/:clientId/periods` | `{ month: "2026-11" }` | `201 { period }`, or `200 { period }` if that month already exists |
+| GET | `/api/clients/:clientId/periods` | none | `{ periods: [{ id, month, status, … }] }`, newest month first |
+| GET | `/api/periods/:id` | none | `{ period }`: the summary below |
+| POST | `/api/periods/:id/gstr2b` | multipart `file` (.json or .xlsx) | `{ period }`; replaces any earlier 2B in one transaction |
+| POST | `/api/periods/:id/purchase-files` | multipart `file` (.xlsx or .csv) | `201 { file, headers, mapping, mappingSource, preview (10 rows) }`; the rows wait in staging |
+| GET | `/api/purchase-files/:id` | none | the same staging view, to reopen "Check columns" |
+| POST | `/api/purchase-files/:id/mapping` | `{ mapping: { field: columnIndex } }` | `{ file, saved, skipped, rowsWithProblems, problems (first 50), period }` |
+| DELETE | `/api/source-files/:id` | none | `{ period }`; the file's rows go with it |
 
-Files are checked by content (`file-type`), size-limited, and parsed in memory with `exceljs` or `papaparse`.
-Invoice numbers are also stored normalised (uppercase, no spaces or punctuation) for matching.
+**Period summary:** `{ id, month, status, client, gstr2b: { file, invoices, suppliers, totalItc, notUsed, skipped } | null, purchaseFiles[], purchaseRows, warningRows }`. Status is `ready` once it has a 2B and at least one saved purchase file, otherwise `draft`.
+
+**Rules**
+- Files are read in memory (multer memory storage) and dropped. Nothing is written to disk; only rows and small file info are kept.
+- 10 MB per file, 10 purchase files per month, 20,000 rows per file, 60 uploads per 15 minutes per user.
+- The type is checked from the content (`file-type`), not the name. PDF and photos answer `415` "Reading PDF and photo bills comes in a later update…". Old `.xls` is refused with a "save as .xlsx" hint.
+- `.xlsx` files go through `zipGuard` before `exceljs`: at most 2,000 entries and 64 MB unpacked, each entry inflated with a size cap, and sheet rows counted before parsing (zip-bomb and huge-sheet guard).
+- 2B checks: is it a GSTR-2B at all, is it for this client's GSTIN, and is it for this month. `b2b`, `b2ba` and `cdnr` are read; other sections are counted as "not used yet".
+- Purchase register: header row found in the first 15 rows, columns suggested from common names (or last month's mapping for this client). Row problems are warnings, not failures. Staged rows expire after 24 hours (`410` after that).
+- Money is parsed to integer paise and stored as `Decimal(14,2)`. Invoice numbers are stored exactly as written; Module 4 normalises them.
 
 **Tables**
-- `Reconciliation`: `id` PK, `clientId` FK → Client, `period`, `status` enum(draft, processing, needs_review, done, failed), `error`, `createdAt`, `finishedAt`; unique (`clientId`, `period`)
-- `Gstr2bRow`: `id` PK, `reconciliationId` FK (cascade delete), `supplierGstin`, `supplierName`, `invoiceNo`, `invoiceNoKey`, `invoiceDate`, `taxableValue`, `igst`, `cgst`, `sgst`, `cess`, `itcAvailable`, `sourceRow`; index (`reconciliationId`, `supplierGstin`)
-- `PurchaseRow`: same value columns, plus `source` enum(register, ai_bill), `fieldConfidence` jsonb, `needsReview`, `reviewedAt`
+- `Period`: `id`, `clientId` FK (cascade), `month` char(7), `status` enum(draft, ready, matching, done, failed); unique (`clientId`, `month`)
+- `SourceFile`: `id`, `periodId` FK (cascade), `kind` enum(gstr2b, purchase), `status` enum(staged, saved), `originalName`, `size`, `rowCount`, `warningCount`, `mapping` jsonb, `details` jsonb (2B summary), `uploadedAt`
+- `Gstr2bInvoice`: `periodId`, `sourceFileId` (both cascade), `section` enum(b2b, b2ba, cdnr), `supplierGstin`, `supplierName`, `documentNo`, `documentDate`, `documentType`, `originalDocumentNo/Date` (b2ba), `placeOfSupply`, `reverseCharge`, `itcAvailable`, `itcReason`, `taxableValue`, `igst`, `cgst`, `sgst`, `cess`, `invoiceValue`, `supplierFiledOn`, `supplierPeriod`, `sourceRow`
+- `PurchaseBill`: `periodId`, `sourceFileId` (both cascade), `sourceRow`, `supplierGstin`, `supplierName`, `invoiceNo`, `invoiceDate`, `taxableValue`, `igst`, `cgst`, `sgst`, `cess`, `total`, `problems` jsonb
+- `PurchaseStaging`: `ownerId` FK → User (cascade), `sourceFileId` unique (cascade), `headerRow`, `headers` jsonb, `rows` jsonb, `expiresAt`
+- `Client.purchaseMapping` jsonb: the last confirmed column mapping, suggested next month.
 
-**Frontend:** build `/reconciliations/new` (Upload).
+**Frontend:** `/reconciliations/new?client=<id>` (month picker, default last month, earlier months list) → `/reconciliations/<periodId>` (Upload page: GSTR-2B card, purchase drop zone with per-file progress, column mapping dialog, Ready to match card with "Start matching" disabled until Module 4, tip). Sample mode (`?sample=1` or `/reconciliations/sample`) plays the design's sample without calling the API. Test files: `samples/` (see its README).
 
 ## Module 4: Matching engine
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/reconciliations/:id/run` | none | `202 { status: "processing" }` (queues a pg-boss job) |
-| GET | `/api/reconciliations/:id/status` | none | `{ status, progress, error? }`; the Processing page polls it |
-| POST | `/api/reconciliations/:id/retry` | none | `202` |
+| POST | `/api/periods/:id/run` | none | `202 { status: "processing" }` (queues a pg-boss job) |
+| GET | `/api/periods/:id/status` | none | `{ status, progress, error? }`; the Processing page polls it |
+| POST | `/api/periods/:id/retry` | none | `202` |
 
 Matching: same supplier GSTIN + normalised invoice number. Then fuzzy invoice number
 (`fastest-levenshtein`) and amount/date tolerances, with a reason for every mismatch.
@@ -99,26 +118,28 @@ pg-boss runs inside the web process, because Render's free plan has no backgroun
 It uses `DIRECT_URL` (session pooler) and keeps its own tables in the `pgboss` schema.
 
 **Tables**
-- `MatchResult`: `id` PK, `reconciliationId` FK (cascade), `purchaseRowId` FK unique nullable, `gstr2bRowId` FK unique nullable, `status` enum(matched, mismatch, missing_in_2b, only_in_2b), `reasons` jsonb `[{ field, ours, theirs }]`, `amountAtRisk`
+- `MatchResult`: `id` PK, `periodId` FK (cascade), `purchaseBillId` FK unique nullable, `gstr2bInvoiceId` FK unique nullable, `status` enum(matched, mismatch, missing_in_2b, only_in_2b), `reasons` jsonb `[{ field, ours, theirs }]`, `amountAtRisk`
 
-**Frontend:** build `/reconciliations/[id]` (Processing) with its Process failed state.
+Matching sets `Period.status` to `matching`, then `done` or `failed`; the Upload page is locked while it runs.
+
+**Frontend:** `/reconciliations/[id]` shows Processing (and its Process failed state) instead of the Upload page while the period is matching or failed.
 
 ## Module 5: Reports
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| GET | `/api/reconciliations/:id/report` | query `status`, `supplier`, `q` | `{ summary, rows, suppliers }` |
+| GET | `/api/periods/:id/report` | query `status`, `supplier`, `q` | `{ summary, rows, suppliers }` |
 | GET | `/api/reports` | query `clientId` | `{ reports: [{ id, clientName, period, counts, safeToClaim, atRisk }] }` |
-| GET | `/api/reconciliations/:id/export.xlsx` | none | Excel file (`exceljs`) |
-| GET | `/api/reconciliations/:id/suppliers/:gstin/message` | none | `{ text }`, ready to paste into WhatsApp or email |
-| POST | `/api/reconciliations/:id/share` | none | `201 { url, expiresAt }` (30 days) |
+| GET | `/api/periods/:id/export.xlsx` | none | Excel file (`exceljs`) |
+| GET | `/api/periods/:id/suppliers/:gstin/message` | none | `{ text }`, ready to paste into WhatsApp or email |
+| POST | `/api/periods/:id/share` | none | `201 { url, expiresAt }` (30 days) |
 | DELETE | `/api/share-links/:id` | none | `204` (revoke) |
 | GET | `/api/share/:token` | none, public | read-only report; `404` when expired or revoked |
 
 PDF download = the report page's print stylesheet (browser "Save as PDF"). Free, no server library.
 
 **Tables**
-- `ShareLink`: `id` PK, `reconciliationId` FK (cascade), `tokenHash` unique, `expiresAt`, `revokedAt`, `createdAt`
+- `ShareLink`: `id` PK, `periodId` FK (cascade), `tokenHash` unique, `expiresAt`, `revokedAt`, `createdAt`
 
 **Frontend:** build `/reconciliations/[id]/report` (Report), `/reports` (Reports), `/share/[token]` (Client view).
 
@@ -126,15 +147,15 @@ PDF download = the report page's print stylesheet (browser "Save as PDF"). Free,
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/reconciliations/:id/sample-bills` | none | `202`: Gemini reads the built-in sample bills |
-| GET | `/api/reconciliations/:id/review` | none | `{ items: [{ rowId, field, value, confidence }] }` |
+| POST | `/api/periods/:id/sample-bills` | none | `202`: Gemini reads the built-in sample bills |
+| GET | `/api/periods/:id/review` | none | `{ items: [{ rowId, field, value, confidence }] }` |
 | PATCH | `/api/purchase-rows/:id` | `{ invoiceNo?, invoiceDate?, taxableValue?, ... }` | `{ row }` |
-| POST | `/api/reconciliations/:id/review/done` | none | `202` (re-runs matching) |
+| POST | `/api/periods/:id/review/done` | none | `202` (re-runs matching) |
 
 Demo only: Gemini (free tier) reads the sample bill images shipped with the app. Users' files are never sent to it.
 Low-confidence fields are flagged for review.
 
-**Tables:** no new tables. Uses `PurchaseRow.source = ai_bill`, `fieldConfidence`, `needsReview`, `reviewedAt`.
+**Tables:** adds to `PurchaseBill`: `source` enum(register, ai_bill), `fieldConfidence` jsonb, `needsReview`, `reviewedAt`.
 
 **Frontend:** build `/reconciliations/[id]/review` (Review). `/review` lists what needs review.
 

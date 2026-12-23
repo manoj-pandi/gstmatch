@@ -41,7 +41,8 @@ cd frontend; npm install; npm run dev                  # http://localhost:3000
 0. Setup ✅
 1. Auth ✅ (email + password, Google, forgot/reset password)
 2. Clients ✅
-3. Uploads & parsing
+3. Uploads & parsing ✅ (GSTR-2B JSON/Excel, purchase register Excel/CSV; sample files in `samples/`)
+   GSTR-2B Excel import is based on the portal's known layout; JSON is the recommended format.
 4. Matching engine
 5. Reports
 6. AI bill reading + Review
