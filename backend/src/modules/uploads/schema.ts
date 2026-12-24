@@ -61,4 +61,15 @@ export type PeriodSummary = {
     warnings: number;
   };
   ready: boolean;
+  // the latest matching run (Module 4)
+  match: null | {
+    runId: string;
+    status: "queued" | "running" | "done" | "failed";
+    // files changed after it finished
+    stale: boolean;
+    error: string | null;
+    finishedAt: string | null;
+    // a finished run's results exist (the report can open)
+    hasResults: boolean;
+  };
 };

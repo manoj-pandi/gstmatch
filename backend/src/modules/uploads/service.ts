@@ -33,18 +33,18 @@ import { MAX_PURCHASE_FILES, type PeriodSummary, type PublicSourceFile, STAGING_
 
 export type UploadedFile = { buffer: Buffer; originalname: string; size: number };
 
-type Tx = Prisma.TransactionClient;
+export type Tx = Prisma.TransactionClient;
 
 const periodNotFound = () => new HttpError(404, "This month wasn't found.");
 const fileNotFound = () => new HttpError(404, "File not found.");
 const isUuid = (id: string) => z.uuid().safeParse(id).success;
 
 // Big uploads mean many rows; a slow network shouldn't turn that into a timeout.
-const TX_OPTIONS = { maxWait: 10_000, timeout: 60_000 };
+export const TX_OPTIONS = { maxWait: 10_000, timeout: 60_000 };
 // rows per INSERT, well under Postgres's limit on query parameters
 const CHUNK = 1_000;
 
-const chunks = <T>(items: T[]) => Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, i) => items.slice(i * CHUNK, (i + 1) * CHUNK));
+export const chunks = <T>(items: T[]) => Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, i) => items.slice(i * CHUNK, (i + 1) * CHUNK));
 const toDate = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) : null);
 const money = (paise: number | null) => (paise === null ? null : paiseToDecimal(paise));
 
@@ -68,7 +68,7 @@ export const toPublicFile = (file: SourceFile): PublicSourceFile => ({
 
 // ---------- loading what the user owns ----------
 
-const findOwnPeriod = async (ownerId: string, periodId: string) => {
+export const findOwnPeriod = async (ownerId: string, periodId: string) => {
   if (!isUuid(periodId)) throw periodNotFound();
   const period = await db.period.findFirst({ where: { id: periodId, client: { ownerId } } });
   if (!period) throw periodNotFound();
@@ -94,19 +94,23 @@ const assertEditable = (period: Period) => {
 };
 
 // "ready" = a GSTR-2B and at least one purchase file with saved rows.
+// Called after every change to the files. If the month was already matched,
+// those results no longer fit the files: they're marked stale (still shown,
+// with a "run again" banner) and the month goes back to ready or draft.
 const refreshStatus = async (tx: Tx, periodId: string) => {
   const [gstr2b, purchases] = await Promise.all([
     tx.sourceFile.count({ where: { periodId, kind: "gstr2b" } }),
     tx.sourceFile.count({ where: { periodId, kind: "purchase", status: "saved" } }),
   ]);
+  await tx.matchRun.updateMany({ where: { periodId, status: "done", stale: false }, data: { stale: true } });
   await tx.period.updateMany({
-    where: { id: periodId, status: { in: ["draft", "ready"] } },
+    where: { id: periodId, status: { in: ["draft", "ready", "done", "failed"] } },
     data: { status: gstr2b > 0 && purchases > 0 ? "ready" : "draft" },
   });
 };
 
 // Only one upload changes a month at a time (two quick "Replace" clicks, say).
-const lockPeriod = (tx: Tx, periodId: string) => tx.$queryRaw`SELECT id FROM periods WHERE id = ${periodId}::uuid FOR UPDATE`;
+export const lockPeriod = (tx: Tx, periodId: string) => tx.$queryRaw`SELECT id FROM periods WHERE id = ${periodId}::uuid FOR UPDATE`;
 
 // Purchase files whose columns were never confirmed are dropped after a day
 // (their staged cells go with them).
@@ -144,6 +148,8 @@ const buildSummary = async (period: Period, client: Client): Promise<PeriodSumma
   const purchaseFiles = files.filter((file) => file.kind === "purchase");
   const saved = purchaseFiles.filter((file) => file.status === "saved");
   const details = (gstr2bFile?.details ?? {}) as Partial<Gstr2bSummary>;
+  const lastRun = await db.matchRun.findFirst({ where: { periodId: period.id }, orderBy: { createdAt: "desc" } });
+  const hasResults = (await db.matchRun.count({ where: { periodId: period.id, status: "done" } })) > 0;
 
   return {
     id: period.id,
@@ -167,7 +173,18 @@ const buildSummary = async (period: Period, client: Client): Promise<PeriodSumma
       rows: saved.reduce((sum, file) => sum + file.rowCount, 0),
       warnings: saved.reduce((sum, file) => sum + file.warningCount, 0),
     },
-    ready: period.status === "ready",
+    // files are complete, so matching can start (or run again)
+    ready: period.status === "ready" || period.status === "done" || period.status === "failed",
+    match: lastRun
+      ? {
+          runId: lastRun.id,
+          status: lastRun.status,
+          stale: lastRun.stale,
+          error: lastRun.error,
+          finishedAt: lastRun.finishedAt?.toISOString() ?? null,
+          hasResults,
+        }
+      : null,
   };
 };
 

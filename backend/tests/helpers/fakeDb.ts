@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 // A tiny in-memory stand-in for the Prisma client, so tests run without Postgres.
 // It supports only the calls our code makes: findUnique, findFirst, findMany,
-// count, create, createMany, update, updateMany, deleteMany; where-filters with
+// count, create, createMany, update, updateMany, deleteMany (findMany with skip/take); where-filters with
 // equality, OR, { contains, mode }, { in }, { lt }, compound keys like
 // ownerId_gstin and relation filters like { client: { ownerId } };
 // { increment: n } updates; orderBy one field; cascading deletes like the
@@ -107,7 +107,7 @@ const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [] }:
     removeWhere: (test: (row: Row) => boolean) => remove(rows.filter(test)),
     findUnique: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where, relations))),
     findFirst: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where, relations))),
-    findMany: async ({ where = {}, orderBy, take }: { where?: Where; orderBy?: Record<string, "asc" | "desc">; take?: number }) => {
+    findMany: async ({ where = {}, orderBy, skip = 0, take }: { where?: Where; orderBy?: Record<string, "asc" | "desc">; skip?: number; take?: number }) => {
       const found = rows.filter((row) => matches(row, where, relations));
       const [field, direction] = Object.entries(orderBy ?? {})[0] ?? [];
       if (field) {
@@ -118,7 +118,7 @@ const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [] }:
           return x < y ? -sign : x > y ? sign : 0;
         });
       }
-      return found.slice(0, take).map((row) => ({ ...row }));
+      return found.slice(skip, take === undefined ? undefined : skip + take).map((row) => ({ ...row }));
     },
     count: async ({ where = {} }: { where?: Where } = {}) => rows.filter((row) => matches(row, where, relations)).length,
     create: async ({ data }: { data: Row }) => copy(insert(data)),
@@ -184,7 +184,7 @@ export const createFakeDb = () => {
     defaults: () => ({ id: randomUUID(), status: "draft", createdAt: nextDate(), updatedAt: new Date() }),
     uniqueKeys: [["clientId", "month"]],
     relations: { client: ["client", "clientId"] },
-    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"]],
+    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"], ["matchRun", "periodId"], ["matchResult", "periodId"]],
   });
   const sourceFile = define("sourceFile", {
     defaults: () => ({
@@ -206,7 +206,29 @@ export const createFakeDb = () => {
     uniqueKeys: ["sourceFileId"],
   });
 
-  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging];
+  const matchRun = define("matchRun", {
+    defaults: () => ({
+      id: randomUUID(),
+      status: "queued",
+      step: "queued",
+      attempts: 0,
+      stale: false,
+      error: null,
+      totals: null,
+      counts: null,
+      createdAt: nextDate(),
+      startedAt: null,
+      finishedAt: null,
+    }),
+    relations: { period: ["period", "periodId"] },
+    cascades: [["matchResult", "runId"]],
+  });
+  const matchResult = define("matchResult", {
+    defaults: () => ({ id: randomUUID(), counted: true, flags: [], supplierMessage: null }),
+    relations: { run: ["matchRun", "runId"] },
+  });
+
+  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging, matchRun, matchResult];
   const reset = () => all.forEach((table) => (table.rows.length = 0));
 
   const fake = {
@@ -218,6 +240,8 @@ export const createFakeDb = () => {
     gstr2bInvoice,
     purchaseBill,
     purchaseStaging,
+    matchRun,
+    matchResult,
     reset,
     // tests run one request at a time, so a transaction is just the callback
     $transaction: async <T>(work: (tx: typeof fake) => Promise<T>) => work(fake),

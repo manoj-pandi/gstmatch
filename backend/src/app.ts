@@ -7,6 +7,7 @@ import { requestId } from "./middleware/requestId.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { clientRoutes, meRoutes } from "./modules/clients/routes.js";
 import { healthRoutes } from "./modules/health/routes.js";
+import { matchingRoutes } from "./modules/matching/routes.js";
 import { clientPeriodRoutes, periodRoutes, purchaseFileRoutes, sourceFileRoutes } from "./modules/uploads/routes.js";
 
 // Builds the Express app without starting it, so tests can call it directly.
@@ -30,6 +31,7 @@ app.use("/api/clients/:clientId/periods", clientPeriodRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/me", meRoutes);
 app.use("/api/periods", periodRoutes);
+app.use("/api/periods", matchingRoutes);
 app.use("/api/purchase-files", purchaseFileRoutes);
 app.use("/api/source-files", sourceFileRoutes);
 

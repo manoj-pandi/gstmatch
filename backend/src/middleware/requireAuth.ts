@@ -8,6 +8,9 @@ import { clearSessionCookie, readSessionToken, SESSION_COOKIE } from "../modules
 // The user is loaded from the database on each request, so a password reset
 // (which bumps sessionVersion) logs out old cookies right away.
 export const requireAuth: RequestHandler = async (req, res, next) => {
+  // two routers mounted on one path (uploads and matching under /api/periods)
+  // both run this; the user is already loaded the second time
+  if (req.user) return next();
   const token: unknown = req.cookies?.[SESSION_COOKIE];
   const session = typeof token === "string" ? readSessionToken(token) : null;
   const user = session ? await db.user.findUnique({ where: { id: session.userId } }) : null;

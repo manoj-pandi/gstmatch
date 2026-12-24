@@ -102,27 +102,43 @@ One **Period** per client and month holds that month's files and rows.
 - `PurchaseStaging`: `ownerId` FK → User (cascade), `sourceFileId` unique (cascade), `headerRow`, `headers` jsonb, `rows` jsonb, `expiresAt`
 - `Client.purchaseMapping` jsonb: the last confirmed column mapping, suggested next month.
 
-**Frontend:** `/reconciliations/new?client=<id>` (month picker, default last month, earlier months list) → `/reconciliations/<periodId>` (Upload page: GSTR-2B card, purchase drop zone with per-file progress, column mapping dialog, Ready to match card with "Start matching" disabled until Module 4, tip). Sample mode (`?sample=1` or `/reconciliations/sample`) plays the design's sample without calling the API. Test files: `samples/` (see its README).
+**Frontend:** `/reconciliations/new?client=<id>` (month picker, default last month, earlier months list) → `/reconciliations/<periodId>` (Upload page: GSTR-2B card, purchase drop zone with per-file progress, column mapping dialog, Ready to match card with "Start matching", tip). Sample mode (`?sample=1` or `/reconciliations/sample`) plays the design's sample without calling the API. Test files: `samples/` (see its README).
 
-## Module 4: Matching engine
+## Module 4: Matching engine ✅
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/periods/:id/run` | none | `202 { status: "processing" }` (queues a pg-boss job) |
-| GET | `/api/periods/:id/status` | none | `{ status, progress, error? }`; the Processing page polls it |
-| POST | `/api/periods/:id/retry` | none | `202` |
+| POST | `/api/periods/:id/match` | none | `202 { match }`: queues a run, or hands back the one already going. `409` if the month isn't ready (no 2B or no saved purchase file). `503` if the queue isn't up yet |
+| GET | `/api/periods/:id/match` | none | `{ match: { period, run, steps, totals, hasResults, activity } }`. The Processing page polls it every 2 s |
+| GET | `/api/periods/:id/results?bucket=&q=&page=` | bucket: matched \| mismatch \| missing_in_2b \| only_in_2b; q: supplier, invoice no or GSTIN; page: 50 rows | `{ runId, stale, finishedAt, totals, page, pageSize, total, pages, results }`. `409` before a run has finished |
 
-Matching: same supplier GSTIN + normalised invoice number. Then fuzzy invoice number
-(`fastest-levenshtein`) and amount/date tolerances, with a reason for every mismatch.
-pg-boss runs inside the web process, because Render's free plan has no background workers.
-It uses `DIRECT_URL` (session pooler) and keeps its own tables in the `pgboss` schema.
+All three are owner-scoped: another user's month answers 404. Money in responses is rupees; the engine works in whole paise.
 
-**Tables**
-- `MatchResult`: `id` PK, `periodId` FK (cascade), `purchaseBillId` FK unique nullable, `gstr2bInvoiceId` FK unique nullable, `status` enum(matched, mismatch, missing_in_2b, only_in_2b), `reasons` jsonb `[{ field, ours, theirs }]`, `amountAtRisk`
+**Engine** (`backend/src/modules/matching/engine/`, pure functions, no database, `ENGINE_VERSION` 1.0.0):
+- Invoice numbers are compared as normalised copies: uppercase, trimmed, spaces and `/ - . _ \` removed. Originals are kept.
+- Passes, strongest first, one-to-one (each bill and each 2B invoice used once):
+  1. `exact`: same GSTIN + number, GST within ₹1 → matched (notes when the raw numbers are written differently, and rounding gaps).
+  2. `tax_mismatch`: same GSTIN + number, GST differs by more than ₹1 → mismatch. At risk = books − 2B when the books are higher (the claim is the lower amount).
+  3. `leading_zeros`: same GSTIN, numbers equal once leading zeros in each number group are ignored → matched or mismatch, medium confidence.
+  4. `same_pan`: same PAN, different GSTIN, same number → mismatch ("filed from a different GSTIN of the same business").
+  5. Left in the books → `missing_in_2b` (whole GST at risk); left in 2B → `only_in_2b`.
+- Ties (two 2B invoices fit one bill): closest GST, then earliest date, then number, then file order.
+- Duplicates in the books (same GSTIN + normalised number): the first copy is matched, the others are marked `duplicate` and left out of counts and totals. Bills with no invoice number repeat only across different files (the same register uploaded twice), on the same GSTIN, date, taxable value and GST; inside one file they stay separate.
+- Flags: earlier-month bill filed in this 2B, ITC not available (itcavl = N, with reason), reverse charge, dates more than 3 days apart, amended invoice (B2BA) in 2B, no invoice number, invalid GSTIN.
+- B2BA and CDNR documents aren't matched yet; they're counted in `totals.notUsed`.
+- Totals: safe to claim (lower GST of each matched pair where ITC is available), credit at risk (mismatch gaps + missing bills), ITC not available, counts per bucket, suppliers to contact.
+- Reasons and supplier messages come from fixed templates. They never claim things we can't see (like a cancelled GSTIN).
 
-Matching sets `Period.status` to `matching`, then `done` or `failed`; the Upload page is locked while it runs.
+**Background job:** pg-boss inside the API process (Render's free plan has no workers), queue `match-period`, policy `exclusive` with `singletonKey = periodId` (one run per month at a time), 1 automatic retry, jobs expire after 10 min. It connects with `DIRECT_URL` (session pooler) and keeps its tables in the `pgboss` schema; `uselibpqcompat=true` is added to that URL when it has `sslmode`. Jobs are stored in Postgres, so one queued while the server sleeps runs when it wakes. A run still queued or running after 25 min is marked failed when its status is read.
 
-**Frontend:** `/reconciliations/[id]` shows Processing (and its Process failed state) instead of the Upload page while the period is matching or failed.
+**Tables** (migration `20261224053815_matching`)
+- `MatchRun`: `periodId` FK (cascade), `status` enum(queued, running, done, failed), `engineVersion`, `step`, `attempts`, `stale`, `error` (safe text only), `totals` jsonb, `counts` jsonb, `createdAt`, `startedAt`, `finishedAt`
+- `MatchResult`: `runId` FK (cascade), `periodId` FK (cascade), `sortOrder`, `bucket` enum, `ruleMatched`, `confidence` enum(high, medium), `purchaseBillId` / `gstr2bInvoiceId` FKs (set null), `supplierGstin`, `supplierName`, `invoiceNo`, `invoiceDate`, `bookTax`, `portalTax`, `amountAtRisk`, `counted`, `flags` jsonb, `reasonText`, `supplierMessage`
+- Only the latest run is kept: a successful run deletes the older ones in the same transaction. A failed re-run keeps the last good results.
+
+**Status:** `Period.status` ready → matching → done | failed. Files can't change while it's matching. Changing files afterwards marks the run `stale` (results still shown with a "match again" banner) and moves the month back to ready or draft. Client status in the switcher: Not started → Files uploaded → Matching → Report ready / Failed.
+
+**Frontend:** "Start matching" on `/reconciliations/<id>` → `/reconciliations/<id>/processing` (steps, progress bar, live activity, done card; the failed view with "Try again now" and "Back to the files") → `/reconciliations/<id>/report` (first version: money, counts per bucket, results with reasons, flags and "Copy message to supplier"). Sample mode works on all three without API calls.
 
 ## Module 5: Reports
 

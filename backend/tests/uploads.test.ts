@@ -83,6 +83,7 @@ describe("periods", () => {
       gstr2b: null,
       purchases: { files: [], rows: 0, warnings: 0 },
       ready: false,
+      match: null,
     });
     expect(db.period.rows).toHaveLength(1);
   });

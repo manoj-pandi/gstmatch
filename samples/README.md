@@ -64,6 +64,13 @@ The register's column names differ from ours on purpose (`Party GSTIN/UIN`, `Bil
 | Amended invoice (b2ba) | GG/1102A, which replaces GG/1102 |
 | ITC not available | SA/889 (reason P) |
 
+How the engine handles them (`cd backend; npm run sample-check` prints the table; `tests/sampleCheck.test.ts` checks it):
+- Expected: 18 matched, 1 mismatch, 5 missing in 2B, 1 only in 2B (24 bills, 20 B2B invoices).
+- Credit note CN-0007 isn't matched yet: it's counted as "not used yet", not as only in 2B.
+- GG/1102A: amendments (B2BA) aren't matched yet, so the bill shows as missing in 2B with a note that an amended invoice with this number is in GSTR-2B.
+- TOS-404 (invalid GSTIN) and the bill with no invoice number show as missing in 2B, each with a note saying why.
+- Uploading the register twice (Excel **and** CSV) must not change anything: every repeat is marked "Duplicate bill – counted once" (24 of them), so the totals stay 18/1/5/1, ₹1,96,155 safe to claim and ₹9,864 at risk. Bills with an invoice number repeat on supplier GSTIN + invoice number. The Zentrix bill with no invoice number (29/11/2026, GST ₹1,134) repeats only across *different* files, on the same GSTIN, date, taxable value and GST; two such bills inside one file are both kept, since they could be two real bills.
+
 **Module 3 (row warnings).** Exactly 3 rows get a warning (xlsx rows 19, 28, 29; csv rows 17, 26, 27):
 - PP-0998 is dated outside November 2026.
 - TOS-404 has an invalid supplier GSTIN (wrong last character).

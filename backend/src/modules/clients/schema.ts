@@ -6,8 +6,8 @@ import { checkGstin } from "../../lib/gstin.js";
 
 export const MAX_CLIENTS_PER_ACCOUNTANT = 500;
 
-// Until Module 3 (uploads) exists, every client is "Not started".
-export const CLIENT_STATUSES = ["Not started"] as const;
+// Where the client's latest month stands (the switcher's status pill).
+export const CLIENT_STATUSES = ["Not started", "Files uploaded", "Matching", "Report ready", "Failed"] as const;
 export type ClientStatus = (typeof CLIENT_STATUSES)[number];
 
 // What the API sends about a client.

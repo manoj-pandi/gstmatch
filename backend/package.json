@@ -19,7 +19,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
-    "samples": "tsx scripts/makeSamples.ts"
+    "samples": "tsx scripts/makeSamples.ts",
+    "sample-check": "tsx scripts/sampleCheck.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

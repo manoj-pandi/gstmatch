@@ -24,7 +24,8 @@ All of them are checked at startup (`src/config/env.ts`). A missing or wrong one
 | `PORT` | `4000` | Render sets this itself |
 | `CLIENT_ORIGIN` | `http://localhost:3000` | the website's address, for links in emails and share links |
 | `DATABASE_URL` | Supabase transaction pooler, port 6543 | app queries |
-| `DIRECT_URL` | Supabase session pooler, port 5432 | migrations (and pg-boss later) |
+| `DIRECT_URL` | Supabase session pooler, port 5432 | migrations and the matching queue (pg-boss) |
+| `MATCH_FORCE_FAIL` | optional, `1` | makes every matching run fail, to try the failed screen locally. Ignored in production. |
 | `JWT_SECRET` | 48+ random characters | signs the login cookie. Changing it logs everyone out. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | "Continue with Google". Empty means off. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional | password-reset emails. Empty means the link is printed in the terminal (not in production). |
@@ -41,6 +42,7 @@ All of them are checked at startup (`src/config/env.ts`). A missing or wrong one
 | `npm run db:migrate` | create and apply a new migration while developing |
 | `npm run db:deploy` | apply committed migrations (what Render runs) |
 | `npm run db:status` | show which migrations are applied |
+| `npm run sample-check` | run the matching engine on `samples/` and print the case table |
 
 ## Database connection (why two URLs)
 
@@ -52,7 +54,7 @@ All of them are checked at startup (`src/config/env.ts`). A missing or wrong one
 - **SSL:** Supabase signs its certificates with its own CA.
   - In `node-postgres`, `sslmode=require` means full certificate checking. That check fails with "self-signed certificate in certificate chain".
   - `DATABASE_URL` therefore ends with `?uselibpqcompat=true&sslmode=require`: the connection is encrypted, using the standard Postgres meaning of `require`.
-  - `DIRECT_URL` (used by the Prisma CLI) ends with `?sslmode=require`.
+  - `DIRECT_URL` ends with `?uselibpqcompat=true&sslmode=require` too. Prisma's migrate accepts it, and pg-boss (which uses `node-postgres`) needs it. The queue adds it by itself if it's missing, so `?sslmode=require` alone still works.
   - Stricter option for later: download Supabase's CA certificate (Database Settings → SSL Configuration) and verify it with `sslmode=verify-full`.
 - **Prisma 7 notes:**
   - The migration URL lives in `prisma.config.ts`, not in `schema.prisma`.

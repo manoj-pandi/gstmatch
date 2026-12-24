@@ -138,6 +138,8 @@ model Period {
   files    SourceFile[]
   invoices Gstr2bInvoice[]
   bills    PurchaseBill[]
+  runs     MatchRun[]
+  results  MatchResult[]
 
   @@unique([clientId, month])
   @@map("periods")
@@ -206,6 +208,8 @@ model Gstr2bInvoice {
   // row in the Excel sheet (Excel uploads only)
   sourceRow            Int?
 
+  results MatchResult[]
+
   @@index([periodId, supplierGstin])
   @@index([sourceFileId])
   @@map("gstr2b_invoices")
@@ -235,6 +239,8 @@ model PurchaseBill {
   problems      Json       @default("[]")
   createdAt     DateTime   @default(now())
 
+  results MatchResult[]
+
   @@index([periodId, supplierGstin])
   @@index([sourceFileId])
   @@map("purchase_bills")
@@ -259,4 +265,92 @@ model PurchaseStaging {
   @@index([ownerId])
   @@index([expiresAt])
   @@map("purchase_staging")
+}
+
+// ---------- Module 4: Matching engine ----------
+// One run of the engine on a period. Only the latest finished run's results
+// are kept: a new successful run replaces the old ones in one transaction.
+
+enum MatchRunStatus {
+  queued
+  running
+  done
+  failed
+}
+
+enum MatchBucket {
+  matched
+  mismatch
+  missing_in_2b
+  only_in_2b
+}
+
+enum MatchConfidence {
+  high
+  medium
+}
+
+model MatchRun {
+  id            String         @id @default(uuid()) @db.Uuid
+  periodId      String         @db.Uuid
+  period        Period         @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  status        MatchRunStatus @default(queued)
+  engineVersion String         @db.VarChar(20)
+  // how far it got, for the Processing page: queued | reading | checking | matching | writing | done
+  step          String         @default("queued") @db.VarChar(20)
+  // tries so far (1 automatic retry after a crash)
+  attempts      Int            @default(0)
+  // files changed after this run finished: ask to run again
+  stale         Boolean        @default(false)
+  // short text that is safe to show; the full error only goes to the server log
+  error         String?        @db.VarChar(300)
+  // the engine's totals (money in paise)
+  totals        Json?
+  // { matched, mismatch, missing_in_2b, only_in_2b }
+  counts        Json?
+  createdAt     DateTime       @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  results MatchResult[]
+
+  @@index([periodId, createdAt(sort: Desc)])
+  @@map("match_runs")
+}
+
+model MatchResult {
+  id              String          @id @default(uuid()) @db.Uuid
+  runId           String          @db.Uuid
+  run             MatchRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  // copied from the run so listing a period's results needs no join
+  periodId        String          @db.Uuid
+  period          Period          @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  // the order the engine wrote them in (books order, then duplicates, then only-in-2B)
+  sortOrder       Int
+  bucket          MatchBucket
+  // exact | tax_mismatch | leading_zeros | same_pan | not_in_2b | not_in_books | duplicate
+  ruleMatched     String          @db.VarChar(20)
+  confidence      MatchConfidence
+  // kept if the source rows are removed later (the run is then marked stale)
+  purchaseBillId  String?         @db.Uuid
+  purchaseBill    PurchaseBill?   @relation(fields: [purchaseBillId], references: [id], onDelete: SetNull)
+  gstr2bInvoiceId String?         @db.Uuid
+  gstr2bInvoice   Gstr2bInvoice?  @relation(fields: [gstr2bInvoiceId], references: [id], onDelete: SetNull)
+  supplierGstin   String?         @db.VarChar(30)
+  supplierName    String?         @db.VarChar(200)
+  invoiceNo       String?         @db.VarChar(50)
+  invoiceDate     DateTime?       @db.Date
+  bookTax         Decimal?        @db.Decimal(14, 2)
+  portalTax       Decimal?        @db.Decimal(14, 2)
+  amountAtRisk    Decimal         @default(0) @db.Decimal(14, 2)
+  // false for duplicate bills: shown, but not in counts or totals
+  counted         Boolean         @default(true)
+  // [{ code, text }]
+  flags           Json            @default("[]")
+  reasonText      String
+  supplierMessage String?
+
+  @@index([runId, sortOrder])
+  @@index([periodId, bucket])
+  @@map("match_results")
 }

@@ -5,6 +5,7 @@ import { checkGstin, GST_STATES, normaliseGstin } from "../../lib/gstin.js";
 import { HttpError } from "../../lib/httpError.js";
 import type { PublicUser } from "../auth/schema.js";
 import {
+  type ClientStatus,
   type CreateClientInput,
   MAX_CLIENTS_PER_ACCOUNTANT,
   type PublicClient,
@@ -19,14 +20,14 @@ const duplicateGstin = () => new HttpError(409, "You've already added this GSTIN
 const isUuid = (id: string) => z.uuid().safeParse(id).success;
 const isUniqueViolation = (error: unknown) => (error as { code?: string } | null)?.code === "P2002";
 
-export const toPublicClient = (client: Client): PublicClient => ({
+export const toPublicClient = (client: Client, status: ClientStatus = "Not started"): PublicClient => ({
   id: client.id,
   name: client.name,
   gstin: client.gstin,
   stateCode: client.stateCode,
   stateName: GST_STATES[client.stateCode] ?? client.stateCode,
   pan: client.pan,
-  status: "Not started",
+  status,
   createdAt: client.createdAt.toISOString(),
 });
 
@@ -55,6 +56,37 @@ export const listClients = async (ownerId: string, q?: string) => {
     take: MAX_CLIENTS_PER_ACCOUNTANT,
   });
 };
+
+// Each client's status comes from the month worked on most recently.
+// Two queries for the whole list, not one per client.
+export const clientStatuses = async (clientIds: string[]) => {
+  const statuses = new Map<string, ClientStatus>();
+  if (clientIds.length === 0) return statuses;
+  const periods = await db.period.findMany({ where: { clientId: { in: clientIds } }, orderBy: { updatedAt: "desc" } });
+  const latest = new Map<string, (typeof periods)[number]>();
+  for (const period of periods) if (!latest.has(period.clientId)) latest.set(period.clientId, period);
+
+  const drafts = [...latest.values()].filter((period) => period.status === "draft").map((period) => period.id);
+  const withFiles = new Set(
+    drafts.length ? (await db.sourceFile.findMany({ where: { periodId: { in: drafts } } })).map((file) => file.periodId) : [],
+  );
+  for (const [clientId, period] of latest) {
+    const status: ClientStatus =
+      period.status === "matching"
+        ? "Matching"
+        : period.status === "done"
+          ? "Report ready"
+          : period.status === "failed"
+            ? "Failed"
+            : period.status === "ready" || withFiles.has(period.id)
+              ? "Files uploaded"
+              : "Not started";
+    statuses.set(clientId, status);
+  }
+  return statuses;
+};
+
+export const statusOf = async (clientId: string) => (await clientStatuses([clientId])).get(clientId) ?? "Not started";
 
 // The only way to load one client: always filtered by its owner.
 export const findOwnClient = async (ownerId: string, id: string) => {
