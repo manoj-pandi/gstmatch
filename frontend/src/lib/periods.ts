@@ -31,7 +31,18 @@ export type PeriodSummary = {
     skipped: string[];
   };
   purchases: { files: SourceFile[]; rows: number; warnings: number };
+  // files are complete: matching can start (or run again)
   ready: boolean;
+  // the latest matching run (Module 4)
+  match: null | {
+    runId: string;
+    status: "queued" | "running" | "done" | "failed";
+    // the files changed after it finished
+    stale: boolean;
+    error: string | null;
+    finishedAt: string | null;
+    hasResults: boolean;
+  };
 };
 
 export type PeriodListItem = { id: string; month: string; monthLabel: string; status: PeriodStatus };

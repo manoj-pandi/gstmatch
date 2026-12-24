@@ -2,7 +2,8 @@ import { z } from "zod";
 import { normaliseGstin } from "./gstin";
 
 // A client as GET /api/clients sends it (see docs/api-plan.md, Module 2).
-export type ClientStatus = "Not started" | "Reading bills" | "Needs review" | "Report ready";
+// status: where the client's latest month stands (Module 4).
+export type ClientStatus = "Not started" | "Files uploaded" | "Matching" | "Report ready" | "Failed";
 
 export type Client = {
   id: string;
@@ -22,13 +23,13 @@ export const clientNameSchema = z
   .min(2, "Use at least 2 characters for the business name")
   .max(120, "Use at most 120 characters for the business name");
 
-// Pill colours per status (ClientSwitcher design). Only "Not started" happens
-// until Module 3; the others are ready for when uploads exist.
+// Pill colours per status (ClientSwitcher design).
 export const STATUS_PILL: Record<ClientStatus, string> = {
   "Not started": "bg-[#F2F4F7] text-[#475467]",
-  "Reading bills": "bg-brand-tint text-brand-hover",
-  "Needs review": "bg-warn-bg text-[#B54708]",
+  "Files uploaded": "bg-brand-tint text-brand-hover",
+  Matching: "bg-warn-bg text-[#B54708]",
   "Report ready": "bg-ok-bg text-ok",
+  Failed: "bg-bad-bg text-bad",
 };
 
 // "Sri Murugan Hardware" -> "SM". Words that don't start with a letter

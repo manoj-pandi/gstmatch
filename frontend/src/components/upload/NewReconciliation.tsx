@@ -78,7 +78,7 @@ const PickMonth = () => {
     setError(null);
     try {
       const { period } = await api<{ period: PeriodSummary }>(`/api/clients/${chosen.id}/periods`, { method: "POST", body: { month } });
-      router.push(routes.processing(period.id));
+      router.push(routes.period(period.id));
     } catch (startError) {
       if (startError instanceof ApiError && startError.status === 401) {
         goToLoginAfterSessionEnd();
@@ -205,7 +205,7 @@ const PickMonth = () => {
                 {earlier.map((period) => (
                   <li key={period.id}>
                     <Link
-                      href={routes.processing(period.id)}
+                      href={routes.period(period.id)}
                       className="flex items-center justify-between gap-3 rounded-[10px] px-2.5 py-2 text-sm hover:bg-canvas"
                     >
                       <span className="font-semibold">{period.monthLabel}</span>

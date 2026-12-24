@@ -11,7 +11,9 @@ export const SAMPLE_SHARE_TOKEN = "sample";
 export const routes = {
   dashboard: "/dashboard",
   upload: "/reconciliations/new",
-  processing: (id: string) => `/reconciliations/${id}`,
+  // one client's month: the Upload page while files are collected
+  period: (id: string) => `/reconciliations/${id}`,
+  processing: (id: string) => `/reconciliations/${id}/processing`,
   review: (id: string) => `/reconciliations/${id}/review`,
   report: (id: string) => `/reconciliations/${id}/report`,
   reports: "/reports",

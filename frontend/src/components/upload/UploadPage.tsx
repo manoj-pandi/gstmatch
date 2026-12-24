@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { NotFoundState } from "@/components/ui/NotFoundState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { api, ApiError } from "@/lib/api";
+import { startMatching } from "@/lib/matching";
 import {
   checkGstr2bFile,
   checkPurchaseFile,
@@ -26,6 +27,7 @@ import { uploadFile } from "@/lib/upload";
 import { readMismatch } from "./Gstr2bAlert";
 import { Gstr2bCard, type Gstr2bState } from "./Gstr2bCard";
 import { MappingDialog } from "./MappingDialog";
+import { MatchBanner } from "./MatchBanner";
 import { type LocalUpload, PurchaseCard } from "./PurchaseCard";
 import { ReadyCard } from "./ReadyCard";
 import { TipCard, UploadFrame } from "./UploadLayout";
@@ -140,15 +142,27 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
   const waiting = useRef<StagedFile[]>([]);
   const mappingOpen = useRef(false);
   const nextKey = useRef(0);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
 
   // The sidebar should show the client this month belongs to (once, on arrival).
-  const { pick, current, status: clientsStatus } = clients;
+  const { pick, current, status: clientsStatus, refreshClients } = clients;
   const pickedOnce = useRef(false);
   useEffect(() => {
     if (pickedOnce.current || clientsStatus !== "ready") return;
     pickedOnce.current = true;
     if (current?.id !== summary.client.id) void pick(summary.client.id);
   }, [clientsStatus, current, pick, summary.client.id]);
+
+  // The switcher's status pill follows this month: refresh the client list
+  // when the files or the status change (not on arrival: it was just loaded).
+  const fileKey = `${summary.status}|${summary.gstr2b?.file.id ?? ""}|${summary.purchases.files.map((file) => `${file.id}:${file.status}`).join(",")}`;
+  const lastFileKey = useRef(fileKey);
+  useEffect(() => {
+    if (lastFileKey.current === fileKey) return;
+    lastFileKey.current = fileKey;
+    refreshClients();
+  }, [fileKey, refreshClients]);
 
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 401) goToLogin();
@@ -185,7 +199,7 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
       body: { month },
     });
     if (lastGstr2b.current) keepGstr2bFor(period.id, lastGstr2b.current);
-    router.push(routes.processing(period.id));
+    router.push(routes.period(period.id));
   };
 
   // A 2B carried here from another page by "Open … →" goes up on arrival.
@@ -279,6 +293,25 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
     }
   };
 
+  // ----- matching (Module 4) -----
+  const start = async () => {
+    setStartError(null);
+    setStarting(true);
+    try {
+      await startMatching(summary.id);
+      router.push(routes.processing(summary.id));
+    } catch (error) {
+      setStarting(false);
+      setStartError(failed(error, "Couldn’t start matching. Please try again."));
+      // the month may have changed meanwhile (another tab, say): show it as it is now
+      if (error instanceof ApiError && error.status === 409) {
+        api<{ period: PeriodSummary }>(`/api/periods/${summary.id}`)
+          .then(({ period }) => setSummary(period))
+          .catch(() => {});
+      }
+    }
+  };
+
   // ----- what's left before matching -----
   const staged = summary.purchases.files.filter((file) => file.status === "staged");
   const missing: string[] = [];
@@ -296,7 +329,7 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
         monthLabel={summary.monthLabel}
         main={
           <>
-            {locked && <FormError message="Matching is running for this month, so the files can’t change right now." />}
+            <MatchBanner summary={summary} />
             <Gstr2bCard
               gstr2b={summary.gstr2b}
               state={gstr2b}
@@ -329,6 +362,11 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
               uploadingCount={uploadingCount}
               missing={missing}
               ready={summary.ready}
+              onStart={() => void start()}
+              starting={starting}
+              startError={startError}
+              runningHref={locked ? routes.processing(summary.id) : undefined}
+              matchedAgain={Boolean(summary.match?.hasResults)}
             />
             <TipCard />
           </>

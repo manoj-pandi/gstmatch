@@ -33,8 +33,8 @@ export const NAV_ITEMS: NavItem[] = [
     label: "New reconciliation",
     shortLabel: "Upload",
     path: () => routes.upload,
-    // the upload page, and the processing page that follows it (/reconciliations/:id)
-    matches: (pathname) => /^\/reconciliations\/[^/]+$/.test(pathname),
+    // the upload page (/reconciliations/:id) and the processing page that follows it
+    matches: (pathname) => /^\/reconciliations\/[^/]+(\/processing)?$/.test(pathname),
     icon: (
       <>
         <path d="M12 16V4M6 10l6-6 6 6" />

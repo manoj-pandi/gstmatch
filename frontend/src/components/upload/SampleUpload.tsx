@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { previewHref, type Preview } from "@/lib/preview";
+import { routes, SAMPLE_ID } from "@/lib/routes";
 import { SAMPLE } from "@/lib/sample-data";
 import { Gstr2bCard } from "./Gstr2bCard";
 import { ReadyCard } from "./ReadyCard";
@@ -143,6 +144,7 @@ export const SampleUpload = ({ preview }: { preview: Preview }) => {
             uploadingCount={allDone ? 0 : Math.max(1, uploading)}
             missing={[]}
             ready
+            startHref={previewHref(routes.processing(SAMPLE_ID), preview)}
           />
           <TipCard />
         </>

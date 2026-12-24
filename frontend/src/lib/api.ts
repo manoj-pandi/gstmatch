@@ -24,9 +24,15 @@ export const detailsOf = (data: unknown): Record<string, unknown> | undefined =>
 type ApiOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  // give up after this long (status 0, like a network failure), so a request
+  // stuck on a slow connection can't hold up whoever is waiting for it
+  timeoutMs?: number;
 };
 
-export async function api<T = unknown>(path: string, { method = "GET", body }: ApiOptions = {}): Promise<T> {
+const TIMEOUT_MESSAGE = "The server is taking too long to answer. Trying again…";
+
+export async function api<T = unknown>(path: string, { method = "GET", body, timeoutMs }: ApiOptions = {}): Promise<T> {
+  const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
   let response: Response;
   try {
     response = await fetch(path, {
@@ -34,14 +40,18 @@ export async function api<T = unknown>(path: string, { method = "GET", body }: A
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       credentials: "include", // send and receive the login cookie
+      signal,
     });
   } catch {
+    if (signal?.aborted) throw new ApiError(TIMEOUT_MESSAGE, 0);
     // fetch only throws when the network itself failed
     throw new ApiError("Can’t reach GSTMatch right now. Check your connection and try again.", 0);
   }
 
   // the backend answers errors as { "error": "message for the user" }
+  // (the time limit covers reading the body too)
   const data = await response.json().catch(() => null);
+  if (signal?.aborted) throw new ApiError(TIMEOUT_MESSAGE, 0);
   if (!response.ok) {
     // A proxy timeout or a sleeping server can answer 5xx without our JSON;
     // that means "try again", not a problem with what the user typed.

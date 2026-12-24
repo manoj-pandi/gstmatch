@@ -30,6 +30,8 @@ type ClientsContextValue = {
   pickError: string | null; // why switching didn't work
   load: () => void;
   retry: () => void;
+  // fetch the list again quietly (statuses change as months are uploaded and matched)
+  refreshClients: () => void;
   pick: (clientId: string) => Promise<void>;
   openAdd: (options: AddOptions) => void;
 };
@@ -88,6 +90,18 @@ export const ClientsProvider = ({ children }: { children: ReactNode }) => {
 
   const retry = useCallback(() => void fetchClients(), [fetchClients]);
 
+  // Quiet: keeps the current list on screen (no loading state) and ignores
+  // failures, since the list is still usable. Only once it has been loaded.
+  const refreshClients = useCallback(() => {
+    if (!started.current) return;
+    api<{ clients: Client[] }>("/api/clients")
+      .then(({ clients }) => {
+        setClients(clients);
+        setStatus("ready");
+      })
+      .catch(() => {});
+  }, []);
+
   const current = clients.find((client) => client.id === user?.currentClientId) ?? clients[0] ?? null;
 
   // Switch at once and save in the background; undo if saving fails.
@@ -135,7 +149,7 @@ export const ClientsProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <ClientsContext.Provider value={{ status, clients, current, error, pickError, load, retry, pick, openAdd }}>
+    <ClientsContext.Provider value={{ status, clients, current, error, pickError, load, retry, refreshClients, pick, openAdd }}>
       {children}
       {dialog?.open && (
         <AddClientDialog

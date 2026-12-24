@@ -285,4 +285,19 @@
   }
 }
 
+/* --- matching (Processing.dc.html) --- */
+@theme {
+  --animate-stripes: stripes 0.8s linear infinite;
+  --animate-burst: burst 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+/* the moving stripes on the progress bar while it runs */
+@keyframes stripes {
+  to { background-position: 20px 0; }
+}
+/* a finished step's tick pops in */
+@keyframes burst {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 /* --- results: report, reports list, shared report --- */
