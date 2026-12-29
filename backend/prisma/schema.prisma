@@ -48,6 +48,7 @@ model User {
   resetTokens     PasswordResetToken[]
   clients         Client[]             @relation("ClientOwner")
   stagedPurchases PurchaseStaging[]
+  shareLinks      ShareLink[]
 
   @@map("users")
 }
@@ -140,6 +141,7 @@ model Period {
   bills    PurchaseBill[]
   runs     MatchRun[]
   results  MatchResult[]
+  shares   ShareLink[]
 
   @@unique([clientId, month])
   @@map("periods")
@@ -347,10 +349,35 @@ model MatchResult {
   counted         Boolean         @default(true)
   // [{ code, text }]
   flags           Json            @default("[]")
+  // the same codes as a plain list, so the report can filter by them (Module 5)
+  flagCodes       String[]        @default([])
   reasonText      String
   supplierMessage String?
 
   @@index([runId, sortOrder])
   @@index([periodId, bucket])
   @@map("match_results")
+}
+
+// ---------- Module 5: Reports ----------
+
+// A view-only link to one month's report, for the business owner.
+// Only a SHA-256 hash of the token is stored: a database leak can't be turned
+// into working links, and the link itself can't be shown again later.
+model ShareLink {
+  id           String    @id @default(uuid()) @db.Uuid
+  periodId     String    @db.Uuid
+  period       Period    @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  createdById  String    @db.Uuid
+  createdBy    User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  // hex SHA-256 of the token in the URL
+  tokenHash    String    @unique @db.Char(64)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastViewedAt DateTime?
+  viewCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+
+  @@index([periodId])
+  @@map("share_links")
 }

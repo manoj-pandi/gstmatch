@@ -110,9 +110,9 @@ One **Period** per client and month holds that month's files and rows.
 |---|---|---|---|
 | POST | `/api/periods/:id/match` | none | `202 { match }`: queues a run, or hands back the one already going. `409` if the month isn't ready (no 2B or no saved purchase file). `503` if the queue isn't up yet |
 | GET | `/api/periods/:id/match` | none | `{ match: { period, run, steps, totals, hasResults, activity } }`. The Processing page polls it every 2 s |
-| GET | `/api/periods/:id/results?bucket=&q=&page=` | bucket: matched \| mismatch \| missing_in_2b \| only_in_2b; q: supplier, invoice no or GSTIN; page: 50 rows | `{ runId, stale, finishedAt, totals, page, pageSize, total, pages, results }`. `409` before a run has finished |
+| GET | `/api/periods/:id/results` | see Module 5 | moved to the reports module in Module 5 |
 
-All three are owner-scoped: another user's month answers 404. Money in responses is rupees; the engine works in whole paise.
+All are owner-scoped: another user's month answers 404. Money in responses is rupees; the engine works in whole paise.
 
 **Engine** (`backend/src/modules/matching/engine/`, pure functions, no database, `ENGINE_VERSION` 1.0.0):
 - Invoice numbers are compared as normalised copies: uppercase, trimmed, spaces and `/ - . _ \` removed. Originals are kept.
@@ -138,26 +138,37 @@ All three are owner-scoped: another user's month answers 404. Money in responses
 
 **Status:** `Period.status` ready → matching → done | failed. Files can't change while it's matching. Changing files afterwards marks the run `stale` (results still shown with a "match again" banner) and moves the month back to ready or draft. Client status in the switcher: Not started → Files uploaded → Matching → Report ready / Failed.
 
-**Frontend:** "Start matching" on `/reconciliations/<id>` → `/reconciliations/<id>/processing` (steps, progress bar, live activity, done card; the failed view with "Try again now" and "Back to the files") → `/reconciliations/<id>/report` (first version: money, counts per bucket, results with reasons, flags and "Copy message to supplier"). Sample mode works on all three without API calls.
+**Frontend:** "Start matching" on `/reconciliations/<id>` → `/reconciliations/<id>/processing` (steps, progress bar, live activity, done card; the failed view with "Try again now" and "Back to the files") → `/reconciliations/<id>/report` (the full Report came in Module 5). Sample mode works on all three without API calls.
 
-## Module 5: Reports
+## Module 5: Reports ✅
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| GET | `/api/periods/:id/report` | query `status`, `supplier`, `q` | `{ summary, rows, suppliers }` |
-| GET | `/api/reports` | query `clientId` | `{ reports: [{ id, clientName, period, counts, safeToClaim, atRisk }] }` |
-| GET | `/api/periods/:id/export.xlsx` | none | Excel file (`exceljs`) |
-| GET | `/api/periods/:id/suppliers/:gstin/message` | none | `{ text }`, ready to paste into WhatsApp or email |
-| POST | `/api/periods/:id/share` | none | `201 { url, expiresAt }` (30 days) |
-| DELETE | `/api/share-links/:id` | none | `204` (revoke) |
-| GET | `/api/share/:token` | none, public | read-only report; `404` when expired or revoked |
+| GET | `/api/periods/:id/results` | query `tab` (all \| matched \| mismatch \| missing_in_2b \| only_in_2b \| duplicates), `q` (supplier, GSTIN or invoice no), `sort` (risk \| date \| supplier \| order), `flags` (comma list: rounding, earlier, itc, check), `page` (25 rows) | `{ period, runId, stale, finishedAt, totals, report, query, tabCounts, page, pageSize, total, pages, results }`. Each result has the bill's `invoiceDate` and the GSTR-2B invoice's `portalDate`. "All" leaves duplicates out; they have their own tab. `409` before a run has finished |
+| GET | `/api/periods/:id/supplier-messages` | none | `{ period, atRiskNow, resolvedCount, suppliers }`: one combined message per supplier (subject + body) |
+| GET | `/api/periods/:id/client-view` | none | `{ view }`: what the shared page shows, for "Preview what they see" and the PDF |
+| GET | `/api/periods/:id/report.xlsx` | none | Excel file, streamed (`exceljs`), named `GSTMatch_{Client}_{YYYY-MM}.xlsx` |
+| GET | `/api/periods/:id/share` | none | `{ share: { active, createdAt, expiresAt, viewCount, lastViewedAt } }` (the link itself can't be shown again) |
+| POST | `/api/periods/:id/share` | none | `201 { url, expiresAt }` (30 days). Revokes the old link. `409` before a run has finished |
+| DELETE | `/api/periods/:id/share` | none | `204` (stop sharing) |
+| GET | `/api/clients/:clientId/reports` | none | `{ client, summary, months }`: one row per month with status, at risk when matched, at risk now and carry-forward. Status labels: Waiting on N suppliers · Settled · N only in GSTR-2B · All settled · Files changed · Matching · Failed · Files uploaded |
+| GET | `/api/share/:token` | none, **public** | `{ view }` for that one month. Expired, revoked and unknown links all answer the same `404`. Rate limit 60 / 15 min per IP; headers `no-store`, `noindex`, `no-referrer` |
 
-PDF download = the report page's print stylesheet (browser "Save as PDF"). Free, no server library.
+Everything but `/api/share/:token` needs login and is owner-scoped (another user's month or client answers 404).
 
-**Tables**
-- `ShareLink`: `id` PK, `periodId` FK (cascade), `tokenHash` unique, `expiresAt`, `revokedAt`, `createdAt`
+**Share links:** the token is 32 random bytes (base64url, 43 characters), shown once. Only its SHA-256 hash is stored, looked up by hash and compared with `timingSafeEqual`. One active link per month. The public answer has no ids, emails or other months; "Shared by" is the accountant's display name. A re-matched month shows the newest results on the same link.
 
-**Frontend:** build `/reconciliations/[id]/report` (Report), `/reports` (Reports), `/share/[token]` (Client view).
+**Carry-forward** (computed when reading, old results are never rewritten): a "Missing in 2B" bill counts as resolved when the same supplier GSTIN + normalised invoice number appears in a *later* month's GSTR-2B (B2B or B2BA) for the same client. That month shows "Resolved in {Month}", its "at risk now" drops, and the supplier message leaves that bill out.
+
+**Excel:** sheets Summary, All results, Supplier messages, Duplicates. Money as numbers in ₹ with Indian grouping, real dates, frozen header row, auto filter. Text that starts with `= + - @`, a tab or a line break is written with a leading `'` so it can't run as a formula.
+
+**PDF:** no server library. "Download PDF" opens the client view (`/reconciliations/<id>/client-view?print=1`, or `/share/<token>?print=1`) and calls `window.print()`. Print CSS: A4, no buttons or sidebar, client + GSTIN + month repeated at the top of each page.
+
+**Tables** (migration `20261224112259_reports`)
+- `ShareLink`: `id` PK, `periodId` FK (cascade), `createdById` FK → User (cascade), `tokenHash` char(64) unique, `expiresAt`, `revokedAt`, `lastViewedAt`, `viewCount`, `createdAt`
+- `MatchResult.flagCodes` text[] (backfilled from `flags`) so the flag filters run in the database
+
+**Frontend:** `/reconciliations/[id]/report` (Report: cards, tabs, search, sort, filters, paging, all in the URL; supplier messages; share popover; Excel; PDF), `/reconciliations/[id]/client-view` (preview and print), `/reports` (Reports), `/share/[token]` (Client view, no login). Sample mode works on all of them without API calls.
 
 ## Module 6: AI bill reading (demo) + Review
 

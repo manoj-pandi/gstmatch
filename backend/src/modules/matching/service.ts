@@ -1,20 +1,19 @@
 import { env } from "../../config/env.js";
 import { db } from "../../db.js";
-import type { Client, MatchRun, MatchResult, Period, Prisma } from "../../generated/prisma/client.js";
+import type { Client, MatchRun, Period, Prisma } from "../../generated/prisma/client.js";
 import { isDbUnavailable } from "../../lib/dbErrors.js";
 import { HttpError } from "../../lib/httpError.js";
+import { rupees, toPaise, toPaiseOrNull } from "../../lib/money.js";
 import { monthLabel, paiseToDecimal } from "../uploads/parsers/cells.js";
 import type { Gstr2bSummary } from "../uploads/parsers/gstr2b.js";
 import { chunks, findOwnPeriod, lockPeriod, TX_OPTIONS } from "../uploads/service.js";
 import { ENGINE_VERSION, runEngine } from "./engine/match.js";
-import type { BookBill, Bucket, Flag, MatchRow, PortalInvoice, Rule, Totals } from "./engine/types.js";
+import type { BookBill, MatchRow, PortalInvoice, Totals } from "./engine/types.js";
 import { sendMatchJob } from "./queue.js";
 import {
   type MatchStatusView,
   type MatchStep,
-  type PublicResult,
   type PublicTotals,
-  RESULTS_PAGE_SIZE,
   type StepKey,
 } from "./schema.js";
 
@@ -31,19 +30,9 @@ const STEP_ORDER: RunStep[] = ["queued", "reading", "checking", "matching", "wri
 
 // ---------- money and dates ----------
 
-// A Prisma Decimal (or its string) to whole paise, without floats: "1234.5" -> 123450.
-export const toPaise = (value: unknown): number => {
-  if (value === null || value === undefined) return 0;
-  const text = String(value).trim();
-  const negative = text.startsWith("-");
-  const [whole = "0", fraction = ""] = text.replace(/^[-+]/, "").split(".");
-  const paise = Number(whole) * 100 + Number(`${fraction}00`.slice(0, 2));
-  return negative ? -paise : paise;
-};
-const toPaiseOrNull = (value: unknown) => (value === null || value === undefined ? null : toPaise(value));
-const isoDate = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
+export { toPaise };
+export const isoDate = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
 const toDate = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) : null);
-const rupees = (paise: number) => paise / 100;
 
 // ---------- loading engine input ----------
 
@@ -112,6 +101,7 @@ const resultRow = (runId: string, periodId: string, row: MatchRow, sortOrder: nu
   amountAtRisk: paiseToDecimal(row.amountAtRisk),
   counted: row.counted,
   flags: row.flags as unknown as Prisma.InputJsonValue,
+  flagCodes: row.flags.map((flag) => flag.code),
   reasonText: row.reasonText,
   supplierMessage: row.supplierMessage,
 });
@@ -248,7 +238,7 @@ export const startMatch = async (ownerId: string, periodId: string) => {
 
 // ---------- status ----------
 
-const publicTotals = (totals: Totals): PublicTotals => ({
+export const publicTotals = (totals: Totals): PublicTotals => ({
   counts: totals.counts,
   duplicates: totals.duplicates,
   billsCompared: totals.billsCompared,
@@ -339,7 +329,7 @@ const buildActivity = (run: MatchRun | null, facts: Facts, totals: Totals | null
   return lines.reverse();
 };
 
-const totalsOf = (run: MatchRun | undefined) => (run?.totals ? (run.totals as unknown as Totals) : null);
+export const totalsOf = (run: MatchRun | null | undefined) => (run?.totals ? (run.totals as unknown as Totals) : null);
 
 const statusView = async (period: Period, client: Client): Promise<MatchStatusView> => {
   const runs = await db.matchRun.findMany({ where: { periodId: period.id }, orderBy: { createdAt: "desc" }, take: 5 });
@@ -379,60 +369,4 @@ export const getMatchStatus = async (ownerId: string, periodId: string) => {
   // read again: the sweep may have changed the status
   const { period, client } = await findOwnPeriod(ownerId, periodId);
   return statusView(period, client);
-};
-
-// ---------- results ----------
-
-const toPublicResult = (row: MatchResult): PublicResult => ({
-  id: row.id,
-  bucket: row.bucket as Bucket,
-  rule: row.ruleMatched as Rule,
-  confidence: row.confidence,
-  supplierGstin: row.supplierGstin,
-  supplierName: row.supplierName,
-  invoiceNo: row.invoiceNo,
-  invoiceDate: isoDate(row.invoiceDate),
-  bookTax: row.bookTax === null ? null : rupees(toPaise(row.bookTax)),
-  portalTax: row.portalTax === null ? null : rupees(toPaise(row.portalTax)),
-  amountAtRisk: rupees(toPaise(row.amountAtRisk)),
-  counted: row.counted,
-  flags: (row.flags ?? []) as unknown as Flag[],
-  reasonText: row.reasonText,
-  supplierMessage: row.supplierMessage,
-});
-
-export const listResults = async (ownerId: string, periodId: string, query: { bucket?: Bucket; q?: string; page: number }) => {
-  const { period } = await findOwnPeriod(ownerId, periodId);
-  const run = await db.matchRun.findFirst({ where: { periodId: period.id, status: "done" }, orderBy: { createdAt: "desc" } });
-  if (!run) throw new HttpError(409, "Matching hasn’t finished for this month yet.");
-
-  const where = {
-    runId: run.id,
-    ...(query.bucket && { bucket: query.bucket }),
-    ...(query.q && {
-      OR: [
-        { supplierName: { contains: query.q, mode: "insensitive" as const } },
-        { invoiceNo: { contains: query.q, mode: "insensitive" as const } },
-        { supplierGstin: { contains: query.q.replace(/\s+/g, "").toUpperCase() } },
-      ],
-    }),
-  };
-  const total = await db.matchResult.count({ where });
-  const rows = await db.matchResult.findMany({
-    where,
-    orderBy: { sortOrder: "asc" },
-    skip: (query.page - 1) * RESULTS_PAGE_SIZE,
-    take: RESULTS_PAGE_SIZE,
-  });
-  return {
-    runId: run.id,
-    stale: run.stale,
-    finishedAt: run.finishedAt?.toISOString() ?? null,
-    totals: publicTotals(totalsOf(run) as Totals),
-    page: query.page,
-    pageSize: RESULTS_PAGE_SIZE,
-    total,
-    pages: Math.max(1, Math.ceil(total / RESULTS_PAGE_SIZE)),
-    results: rows.map(toPublicResult),
-  };
 };

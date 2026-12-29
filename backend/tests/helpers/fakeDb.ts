@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto";
 // A tiny in-memory stand-in for the Prisma client, so tests run without Postgres.
 // It supports only the calls our code makes: findUnique, findFirst, findMany,
 // count, create, createMany, update, updateMany, deleteMany (findMany with skip/take); where-filters with
-// equality, OR, { contains, mode }, { in }, { lt }, compound keys like
+// equality, OR, AND, { contains, mode }, { in }, { lt }, { has, hasSome } on lists, compound keys like
 // ownerId_gstin and relation filters like { client: { ownerId } };
-// { increment: n } updates; orderBy one field; cascading deletes like the
+// { increment: n } updates; orderBy one field or a list ({ sort, nulls } too); cascading deletes like the
 // real foreign keys; $transaction and $queryRaw.
 
 type Row = Record<string, unknown>;
 type Where = Record<string, unknown>;
-type Filter = { contains?: string; mode?: "insensitive"; in?: unknown[]; lt?: Date | number };
+type Filter = { contains?: string; mode?: "insensitive"; in?: unknown[]; lt?: Date | number; has?: unknown; hasSome?: unknown[] };
 
 type Table = ReturnType<typeof makeTable>;
 const tables = new Map<string, Table>();
@@ -20,7 +20,7 @@ const isFilter = (value: unknown): value is Filter =>
   value !== null &&
   !(value instanceof Date) &&
   !Array.isArray(value) &&
-  ("contains" in value || "in" in value || "lt" in value);
+  ("contains" in value || "in" in value || "lt" in value || "has" in value || "hasSome" in value);
 
 const compare = (value: unknown) => (value instanceof Date ? value.getTime() : (value as number));
 
@@ -30,6 +30,7 @@ type Relations = Record<string, [string, string]>;
 const matches = (row: Row, where: Where, relations: Relations): boolean =>
   Object.entries(where).every(([key, value]) => {
     if (key === "OR") return (value as Where[]).some((part) => matches(row, part, relations));
+    if (key === "AND") return (value as Where[]).every((part) => matches(row, part, relations));
     if (relations[key]) {
       const [tableName, foreignKey] = relations[key];
       const table = tables.get(tableName);
@@ -38,6 +39,8 @@ const matches = (row: Row, where: Where, relations: Relations): boolean =>
     }
     if (isFilter(value)) {
       if (value.in) return value.in.includes(row[key]);
+      if ("has" in value) return ((row[key] as unknown[] | undefined) ?? []).includes(value.has);
+      if (value.hasSome) return ((row[key] as unknown[] | undefined) ?? []).some((item) => value.hasSome?.includes(item));
       if (value.lt !== undefined) return compare(row[key]) < compare(value.lt);
       const cell = String(row[key] ?? "");
       const needle = value.contains ?? "";
@@ -60,6 +63,27 @@ const applyData = (row: Row, data: Row) => {
 
 // copies, so code under test can't change stored rows without calling update
 const copy = (row: Row | undefined) => (row ? { ...row } : null);
+
+type OrderBy = Record<string, "asc" | "desc" | { sort: "asc" | "desc"; nulls?: "first" | "last" }>;
+
+// Decimals are stored as strings ("8100.00"): compare those as numbers, like Postgres would
+const sortValue = (value: unknown) => {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+  return value as string | number;
+};
+
+const compareBy = (a: Row, b: Row, field: string, how: OrderBy[string]) => {
+  const direction = typeof how === "string" ? how : how.sort;
+  const nulls = typeof how === "string" ? (direction === "asc" ? "last" : "first") : (how.nulls ?? "last");
+  const x = a[field] ?? null;
+  const y = b[field] ?? null;
+  if (x === null || y === null) return x === y ? 0 : (x === null) === (nulls === "first") ? -1 : 1;
+  const sign = direction === "desc" ? -1 : 1;
+  const left = sortValue(x);
+  const right = sortValue(y);
+  return left < right ? -sign : left > right ? sign : 0;
+};
 
 type TableOptions = {
   defaults: () => Row;
@@ -107,17 +131,10 @@ const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [] }:
     removeWhere: (test: (row: Row) => boolean) => remove(rows.filter(test)),
     findUnique: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where, relations))),
     findFirst: async ({ where }: { where: Where }) => copy(rows.find((row) => matches(row, where, relations))),
-    findMany: async ({ where = {}, orderBy, skip = 0, take }: { where?: Where; orderBy?: Record<string, "asc" | "desc">; skip?: number; take?: number }) => {
+    findMany: async ({ where = {}, orderBy, skip = 0, take }: { where?: Where; orderBy?: OrderBy | OrderBy[]; skip?: number; take?: number }) => {
       const found = rows.filter((row) => matches(row, where, relations));
-      const [field, direction] = Object.entries(orderBy ?? {})[0] ?? [];
-      if (field) {
-        const sign = direction === "desc" ? -1 : 1;
-        found.sort((a, b) => {
-          const x = a[field] instanceof Date ? (a[field] as Date).getTime() : (a[field] as string | number);
-          const y = b[field] instanceof Date ? (b[field] as Date).getTime() : (b[field] as string | number);
-          return x < y ? -sign : x > y ? sign : 0;
-        });
-      }
+      const order = (Array.isArray(orderBy) ? orderBy : orderBy ? [orderBy] : []).flatMap((part) => Object.entries(part));
+      if (order.length) found.sort((a, b) => order.reduce((result, [field, how]) => result || compareBy(a, b, field, how), 0));
       return found.slice(skip, take === undefined ? undefined : skip + take).map((row) => ({ ...row }));
     },
     count: async ({ where = {} }: { where?: Where } = {}) => rows.filter((row) => matches(row, where, relations)).length,
@@ -169,7 +186,7 @@ export const createFakeDb = () => {
       updatedAt: new Date(),
     }),
     uniqueKeys: ["email", "googleId"],
-    cascades: [["client", "ownerId"], ["passwordResetToken", "userId"], ["purchaseStaging", "ownerId"]],
+    cascades: [["client", "ownerId"], ["passwordResetToken", "userId"], ["purchaseStaging", "ownerId"], ["shareLink", "createdById"]],
   });
   const passwordResetToken = define("passwordResetToken", {
     defaults: () => ({ id: randomUUID(), usedAt: null, createdAt: nextDate() }),
@@ -184,7 +201,7 @@ export const createFakeDb = () => {
     defaults: () => ({ id: randomUUID(), status: "draft", createdAt: nextDate(), updatedAt: new Date() }),
     uniqueKeys: [["clientId", "month"]],
     relations: { client: ["client", "clientId"] },
-    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"], ["matchRun", "periodId"], ["matchResult", "periodId"]],
+    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"], ["matchRun", "periodId"], ["matchResult", "periodId"], ["shareLink", "periodId"]],
   });
   const sourceFile = define("sourceFile", {
     defaults: () => ({
@@ -224,11 +241,16 @@ export const createFakeDb = () => {
     cascades: [["matchResult", "runId"]],
   });
   const matchResult = define("matchResult", {
-    defaults: () => ({ id: randomUUID(), counted: true, flags: [], supplierMessage: null }),
+    defaults: () => ({ id: randomUUID(), counted: true, flags: [], flagCodes: [], supplierMessage: null }),
     relations: { run: ["matchRun", "runId"] },
   });
+  const shareLink = define("shareLink", {
+    defaults: () => ({ id: randomUUID(), revokedAt: null, lastViewedAt: null, viewCount: 0, createdAt: nextDate() }),
+    uniqueKeys: ["tokenHash"],
+    relations: { period: ["period", "periodId"] },
+  });
 
-  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging, matchRun, matchResult];
+  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging, matchRun, matchResult, shareLink];
   const reset = () => all.forEach((table) => (table.rows.length = 0));
 
   const fake = {
@@ -242,6 +264,7 @@ export const createFakeDb = () => {
     purchaseStaging,
     matchRun,
     matchResult,
+    shareLink,
     reset,
     // tests run one request at a time, so a transaction is just the callback
     $transaction: async <T>(work: (tx: typeof fake) => Promise<T>) => work(fake),

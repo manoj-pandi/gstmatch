@@ -262,18 +262,18 @@ describe("results", () => {
     expect(res.body).toEqual({ error: "Matching hasn’t finished for this month yet." });
   });
 
-  it("pages, filters by bucket and searches", async () => {
+  it("pages, filters by tab and searches", async () => {
     const { agent, periodId } = await readyPeriod();
     await start(agent, periodId);
     await processRun(lastRunId());
 
     const all = await agent.get(`/api/periods/${periodId}/results`);
     expect(all.status).toBe(200);
-    expect(all.body).toMatchObject({ page: 1, pageSize: 50, total: 25, pages: 1, stale: false });
+    expect(all.body).toMatchObject({ page: 1, pageSize: 25, total: 25, pages: 1, stale: false });
     expect(all.body.results).toHaveLength(25);
     expect(all.body.results[0]).toMatchObject({ bucket: expect.any(String), reasonText: expect.any(String) });
 
-    const mismatch = (await agent.get(`/api/periods/${periodId}/results?bucket=mismatch`)).body;
+    const mismatch = (await agent.get(`/api/periods/${periodId}/results?tab=mismatch`)).body;
     expect(mismatch.total).toBe(1);
     expect(mismatch.results[0]).toMatchObject({ invoiceNo: "THS-2026-131", rule: "tax_mismatch", bookTax: 5040, portalTax: 7560, amountAtRisk: 0 });
     expect(mismatch.results[0].supplierMessage).toContain("Acme Traders");
@@ -281,18 +281,18 @@ describe("results", () => {
     const search = (await agent.get(`/api/periods/${periodId}/results?q=ths-2026-131`)).body;
     expect(search.results.map((r: { invoiceNo: string }) => r.invoiceNo)).toEqual(["THS-2026-131"]);
 
-    const missing = (await agent.get(`/api/periods/${periodId}/results?bucket=missing_in_2b`)).body;
+    const missing = (await agent.get(`/api/periods/${periodId}/results?tab=missing_in_2b`)).body;
     expect(missing.total).toBe(5);
     expect(missing.results.every((r: { supplierMessage: string | null }) => r.supplierMessage)).toBe(true);
 
     const pastEnd = (await agent.get(`/api/periods/${periodId}/results?page=2`)).body;
     expect(pastEnd).toMatchObject({ page: 2, total: 25, results: [] });
 
-    expect((await agent.get(`/api/periods/${periodId}/results?bucket=nope`)).status).toBe(400);
+    expect((await agent.get(`/api/periods/${periodId}/results?tab=nope`)).status).toBe(400);
     expect((await agent.get(`/api/periods/${periodId}/results?page=0`)).status).toBe(400);
   });
 
-  it("pages of 50 when there are more rows", async () => {
+  it("pages of 25 when there are more rows", async () => {
     const { agent, periodId } = await readyPeriod();
     await start(agent, periodId);
     await processRun(lastRunId());
@@ -300,9 +300,9 @@ describe("results", () => {
     for (let n = 0; n < 60; n++) {
       db.matchResult.rows.push({ ...db.matchResult.rows[0], id: `extra-${n}`, runId, sortOrder: 100 + n });
     }
-    const second = (await agent.get(`/api/periods/${periodId}/results?page=2`)).body;
-    expect(second).toMatchObject({ total: 85, pages: 2 });
-    expect(second.results).toHaveLength(35);
+    const last = (await agent.get(`/api/periods/${periodId}/results?page=4&sort=order`)).body;
+    expect(last).toMatchObject({ total: 85, pages: 4 });
+    expect(last.results).toHaveLength(10);
   });
 });
 

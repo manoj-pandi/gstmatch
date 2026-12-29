@@ -43,7 +43,7 @@ cd frontend; npm install; npm run dev                  # http://localhost:3000
 2. Clients ✅
 3. Uploads & parsing ✅ (GSTR-2B JSON/Excel, purchase register Excel/CSV; sample files in `samples/`)
    GSTR-2B Excel import is based on the portal's known layout; JSON is the recommended format.
-4. Matching engine ✅ (background matching with pg-boss, Processing page, first-version report)
-5. Reports
+4. Matching engine ✅ (background matching with pg-boss, Processing and Process failed pages)
+5. Reports ✅ (report with filters, supplier messages, Excel, PDF via print, 30-day share link, reports list with carry-forward)
 6. AI bill reading + Review
 7. Dashboard

@@ -291,14 +291,45 @@ const csvCell = (value: string | number) => {
   const text = String(value);
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
-const registerCsv = () => {
-  const lines = [csvCell(`${CLIENT.name} — Purchase Register (1-Nov-2026 to 30-Nov-2026)`), HEADERS.map(csvCell).join(",")];
-  BOOKS.forEach((bill, index) => {
+const registerCsv = (bills = BOOKS, range = "1-Nov-2026 to 30-Nov-2026", blankAfter = BLANK_AFTER) => {
+  const lines = [csvCell(`${CLIENT.name} — Purchase Register (${range})`), HEADERS.map(csvCell).join(",")];
+  bills.forEach((bill, index) => {
     lines.push([index + 1, ...billCells(bill), inr(bill.taxable), inr(bill.igst), inr(bill.cgst), inr(bill.sgst), "0.00", inr(bill.total)].map(csvCell).join(","));
-    if (index + 1 === BLANK_AFTER) lines.push("");
+    if (index + 1 === blankAfter) lines.push("");
   });
   // a BOM so Excel opens the ₹ and — signs correctly
   return `\uFEFF${lines.join("\r\n")}\r\n`;
+};
+
+// ----- December 2026: a second month for the Reports page (Module 5) -----
+// Larkspur filed LL/2026/802 late: it was missing in November's GSTR-2B and
+// shows up in December's, so November's report counts it as resolved.
+const DEC_2B: Doc[] = [
+  { key: "A", no: "ZPH/26-27/0388", date: "04-12-2026", taxable: 21_000, rate: 18 },
+  { key: "F", no: "OE/4521", date: "09-12-2026", taxable: 14_200, rate: 18 },
+  { key: "N", no: "NTM-5101", date: "15-12-2026", taxable: 9_800, rate: 18 },
+  { key: "I", no: "LL/2026/802", date: "22-11-2026", taxable: 8_500, rate: 18 }, // November bill, filed in December
+];
+// the December books: the three December bills (LL/2026/802 is in November's books)
+const DEC_BOOKS: Bill[] = DEC_2B.filter((doc) => doc.key !== "I").map((doc) => fromDoc(doc));
+
+const gstr2bDecJson = {
+  chksum: "demo-file-not-a-real-checksum",
+  data: {
+    gstin: CLIENT.gstin,
+    rtnprd: "122026",
+    version: "1.0",
+    gendt: "14-01-2027",
+    docdata: {
+      b2b: [...new Set(DEC_2B.map((doc) => doc.key))].map((key) => ({
+        ctin: S[key].gstin,
+        trdnm: S[key].name,
+        supfildt: "11-01-2027",
+        supprd: "122026",
+        inv: DEC_2B.filter((doc) => doc.key === key).map(docJson),
+      })),
+    },
+  },
 };
 
 mkdirSync(OUT, { recursive: true });
@@ -306,6 +337,8 @@ writeFileSync(join(OUT, "gstr2b-nov-2026.json"), `${JSON.stringify(gstr2bJson, n
 writeFileSync(join(OUT, "gstr2b-nov-2026.xlsx"), await gstr2bExcel());
 writeFileSync(join(OUT, "purchase-register-nov-2026.xlsx"), await registerExcel());
 writeFileSync(join(OUT, "purchase-register-nov-2026.csv"), registerCsv());
-console.log(`Wrote 4 sample files to ${OUT}`);
+writeFileSync(join(OUT, "gstr2b-dec-2026.json"), `${JSON.stringify(gstr2bDecJson, null, 2)}\n`);
+writeFileSync(join(OUT, "purchase-register-dec-2026.csv"), registerCsv(DEC_BOOKS, "1-Dec-2026 to 31-Dec-2026", 0));
+console.log(`Wrote 6 sample files to ${OUT}`);
 console.log(`GSTR-2B: ${GSTR2B.length} documents; purchase register: ${BOOKS.length} bills`);
 console.log("Suppliers:", Object.entries(S).map(([k, s]) => `${k} ${s.gstin} ${s.name}`).join("\n  "));

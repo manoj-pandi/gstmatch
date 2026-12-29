@@ -16,6 +16,8 @@ export const routes = {
   processing: (id: string) => `/reconciliations/${id}/processing`,
   review: (id: string) => `/reconciliations/${id}/review`,
   report: (id: string) => `/reconciliations/${id}/report`,
+  // the report as the business owner sees it (preview, and Download PDF with ?print=1)
+  clientView: (id: string) => `/reconciliations/${id}/client-view`,
   reports: "/reports",
   reviewHome: "/review", // "Review bills" when there's nothing to review yet
   share: (token: string) => `/share/${token}`,

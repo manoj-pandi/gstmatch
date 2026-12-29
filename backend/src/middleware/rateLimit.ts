@@ -67,3 +67,14 @@ export const uploadRateLimit = rateLimit({
   keyGenerator: (req) => (req.user ? `upload:${req.user.id}` : ipKeyGenerator(req.ip ?? "")),
   handler: tooMany("That's a lot of uploads in a short time. Please wait a few minutes."),
 });
+
+// The public share page, per IP. A person opening their report a few times is
+// fine; a script trying random tokens is stopped (and would need 2^256 tries).
+export const shareReadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.NODE_ENV === "test" ? 20 : 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => `share:${ipKeyGenerator(req.ip ?? "")}`,
+  handler: tooMany("Too many requests for shared reports. Please wait a few minutes."),
+});

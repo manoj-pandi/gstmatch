@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/app/ComingSoon";
+import { Suspense } from "react";
+import { ReportsRoute } from "@/components/reports/ReportsRoute";
 
 export const metadata: Metadata = { title: "Reports" };
 
-// Stand-in until Module 5 (Reports) builds the real page.
+// /reports: every month of the picked client (Module 5).
+// It reads ?sample= from the URL, so it sits inside <Suspense>.
 export default function Page() {
-  return <ComingSoon title="Reports" module="Module 5: Reports" />;
+  return (
+    <Suspense fallback={null}>
+      <ReportsRoute />
+    </Suspense>
+  );
 }

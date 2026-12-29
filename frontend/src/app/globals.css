@@ -301,3 +301,28 @@
 }
 
 /* --- results: report, reports list, shared report --- */
+
+/* ---------- printing (Module 5: Download PDF = the browser's "Save as PDF") ----------
+   A4 pages, colours printed as they are (the report's banner and pills), and
+   no animations, so nothing is caught half-faded. Pages hide their own buttons
+   with Tailwind's print:hidden. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,5 @@
+﻿Acme Traders — Purchase Register (1-Dec-2026 to 31-Dec-2026)
+Sl. No.,Party Name,Party GSTIN/UIN,Bill No.,Bill Date,Assessable Value,IGST Amt,CGST Amt,SGST Amt,Cess Amt,Bill Amount
+1,Zentrix Paint House,27ZZAFZ1001K1ZB,ZPH/26-27/0388,04/12/2026,"21,000.00",0.00,"1,890.00","1,890.00",0.00,"24,780.00"
+2,Ombrel Electricals,27ZZFCO6006Q1ZW,OE/4521,09/12/2026,"14,200.00",0.00,"1,278.00","1,278.00",0.00,"16,756.00"
+3,Northwind Tools Mart,27ZZNFN1414Y1Z9,NTM-5101,15/12/2026,"9,800.00",0.00,882.00,882.00,0.00,"11,564.00"

@@ -1,0 +1,145 @@
+{
+  "chksum": "demo-file-not-a-real-checksum",
+  "data": {
+    "gstin": "27AAPFU0939F1ZV",
+    "rtnprd": "122026",
+    "version": "1.0",
+    "gendt": "14-01-2027",
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "27ZZAFZ1001K1ZB",
+          "trdnm": "Zentrix Paint House",
+          "supfildt": "11-01-2027",
+          "supprd": "122026",
+          "inv": [
+            {
+              "inum": "ZPH/26-27/0388",
+              "typ": "R",
+              "dt": "04-12-2026",
+              "val": 24780,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 21000,
+                  "igst": 0,
+                  "cgst": 1890,
+                  "sgst": 1890,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZFCO6006Q1ZW",
+          "trdnm": "Ombrel Electricals",
+          "supfildt": "11-01-2027",
+          "supprd": "122026",
+          "inv": [
+            {
+              "inum": "OE/4521",
+              "typ": "R",
+              "dt": "09-12-2026",
+              "val": 16756,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 14200,
+                  "igst": 0,
+                  "cgst": 1278,
+                  "sgst": 1278,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZNFN1414Y1Z9",
+          "trdnm": "Northwind Tools Mart",
+          "supfildt": "11-01-2027",
+          "supprd": "122026",
+          "inv": [
+            {
+              "inum": "NTM-5101",
+              "typ": "R",
+              "dt": "15-12-2026",
+              "val": 11564,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 9800,
+                  "igst": 0,
+                  "cgst": 882,
+                  "sgst": 882,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ctin": "27ZZIFL9009T1ZB",
+          "trdnm": "Larkspur Logistics",
+          "supfildt": "11-01-2027",
+          "supprd": "122026",
+          "inv": [
+            {
+              "inum": "LL/2026/802",
+              "typ": "R",
+              "dt": "22-11-2026",
+              "val": 10030,
+              "pos": "27",
+              "rev": "N",
+              "itcavl": "Y",
+              "rsn": "",
+              "diffprcnt": 1,
+              "srctyp": "",
+              "irn": "",
+              "irngendate": "",
+              "items": [
+                {
+                  "num": 1,
+                  "rt": 18,
+                  "txval": 8500,
+                  "igst": 0,
+                  "cgst": 765,
+                  "sgst": 765,
+                  "cess": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

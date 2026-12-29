@@ -12,7 +12,7 @@ Made by `backend/scripts/makeSamples.ts`. To make them again: `cd backend; npm r
 |---|---|
 | Client name | anything, e.g. Acme Traders |
 | Client GSTIN | `27AAPFU0939F1ZV` (Maharashtra) |
-| Month | November 2026 |
+| Month | November 2026 (and December 2026 for the carry-forward check) |
 
 ## Files
 
@@ -22,6 +22,8 @@ Made by `backend/scripts/makeSamples.ts`. To make them again: `cd backend; npm r
 | `gstr2b-nov-2026.xlsx` | The same GSTR-2B as a portal-style Excel file: Read me, ITC Available, B2B, B2BA, B2B-CDNR and ISD sheets with two-row merged headings. Gives the same numbers as the JSON. |
 | `purchase-register-nov-2026.xlsx` | The client's purchase register: 24 bills. Two title rows, headings in row 4, dd/mm/yyyy date cells, and a blank row after the 12th bill. |
 | `purchase-register-nov-2026.csv` | The same 24 bills as CSV. A title line, amounts written as `"1,23,456.00"`, dd/mm/yyyy text dates, and one blank line. |
+| `gstr2b-dec-2026.json` | December 2026 GSTR-2B (period 122026): 4 invoices. Three are December bills, and one is Larkspur's **LL/2026/802** (dated 22-11-2026), which was missing from November's 2B and was filed late. |
+| `purchase-register-dec-2026.csv` | December's books: the 3 December bills. |
 
 > GSTR-2B Excel import is based on the portal's known layout; JSON is the recommended format.
 
@@ -70,6 +72,13 @@ How the engine handles them (`cd backend; npm run sample-check` prints the table
 - GG/1102A: amendments (B2BA) aren't matched yet, so the bill shows as missing in 2B with a note that an amended invoice with this number is in GSTR-2B.
 - TOS-404 (invalid GSTIN) and the bill with no invoice number show as missing in 2B, each with a note saying why.
 - Uploading the register twice (Excel **and** CSV) must not change anything: every repeat is marked "Duplicate bill – counted once" (24 of them), so the totals stay 18/1/5/1, ₹1,96,155 safe to claim and ₹9,864 at risk. Bills with an invoice number repeat on supplier GSTIN + invoice number. The Zentrix bill with no invoice number (29/11/2026, GST ₹1,134) repeats only across *different* files, on the same GSTIN, date, taxable value and GST; two such bills inside one file are both kept, since they could be two real bills.
+
+**Module 5 (carry-forward).** Upload and match November (2B JSON + register), then December (`gstr2b-dec-2026.json` + `purchase-register-dec-2026.csv`):
+- December: 3 matched, 1 only in 2B (LL/2026/802 isn't in December's books; it's November's bill).
+- November: LL/2026/802 was missing in 2B (GST ₹1,530). It is now in December's 2B, so it shows "Found in December 2026" and counts as resolved.
+- November's "at risk when matched" stays ₹9,864; "at risk now" drops to ₹8,334. Larkspur's supplier message only asks about LL/2026/771.
+- Reports page: Nov "Waiting on 5 suppliers" with "₹1,530 resolved in December", Dec "Report ready"; header cards: won back ₹1,530, still at risk ₹8,334.
+- `backend/tests/reports.test.ts` checks all of this.
 
 **Module 3 (row warnings).** Exactly 3 rows get a warning (xlsx rows 19, 28, 29; csv rows 17, 26, 27):
 - PP-0998 is dated outside November 2026.
