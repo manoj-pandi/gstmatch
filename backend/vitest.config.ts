@@ -16,6 +16,9 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: "",
       RESEND_API_KEY: "",
       EMAIL_FROM: "",
+      // AI reading is off; bill tests switch it on and mock Gemini
+      AI_READING_ENABLED: "false",
+      GEMINI_API_KEY: "",
     },
   },
 });

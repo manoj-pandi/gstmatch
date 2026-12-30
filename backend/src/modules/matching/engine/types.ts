@@ -104,6 +104,8 @@ export type Totals = {
   counts: Record<Bucket, number>;
   duplicates: number;
   billsCompared: number;
+  // set after the engine: bills that came from AI reading (Module 6); missing in older runs
+  aiBills?: number;
   invoicesCompared: number;
   safeToClaimPaise: number; // ITC from matched rows that GSTR-2B says is available
   atRiskPaise: number; // mismatch gaps + bills missing in GSTR-2B

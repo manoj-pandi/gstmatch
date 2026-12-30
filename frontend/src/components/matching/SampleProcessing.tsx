@@ -16,7 +16,7 @@ const COUNTS = { matched: SAMPLE.matched, mismatch: 2, missing_in_2b: 3, only_in
 
 const STEPS = [
   { key: "reading", title: "Reading GSTR-2B", detail: "22 invoices from 14 suppliers" },
-  { key: "ai", title: "Reading bills with AI", detail: "Comes in a later update. Excel and CSV rows are used as they are." },
+  { key: "ai", title: "Reading bills with AI", detail: "6 bills read · 4 checked automatically · 2 checked by you" },
   { key: "checking", title: "Checking columns and GSTINs", detail: `${SAMPLE.billsChecked} bills from 1 file` },
   { key: "matching", title: "Matching bills to GSTR-2B", detail: `${SAMPLE.billsChecked} bills compared` },
   { key: "writing", title: "Writing plain-language reasons", detail: `5 issues explained · ${SAMPLE.suppliersToContact} suppliers to contact` },
@@ -51,7 +51,8 @@ export const SampleProcessing = ({ preview }: { preview: Preview }) => {
   const finished = shown >= COUNTED;
   let index = 0;
   const steps: ShownStep[] = STEPS.map((step) => {
-    if (step.key === "ai") return { ...step, state: "skipped" };
+    // read and checked on the Review page before matching starts
+    if (step.key === "ai") return { ...step, state: "done" };
     const position = index++;
     const state = position < shown || (finished && position === COUNTED - 1) ? "done" : position === shown ? "active" : "waiting";
     return { ...step, detail: state === "waiting" ? "Waiting…" : step.detail, state };

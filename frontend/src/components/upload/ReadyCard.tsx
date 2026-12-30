@@ -22,6 +22,9 @@ type Props = {
   runningHref?: string;
   // a finished match exists and still fits the files
   matchedAgain?: boolean;
+  // AI-read bills waiting on the Review page (Module 6)
+  reviewHref?: string;
+  reviewCount?: number;
 };
 
 const Arrow = () => (
@@ -47,6 +50,8 @@ export const ReadyCard = ({
   startHref,
   runningHref,
   matchedAgain = false,
+  reviewHref,
+  reviewCount = 0,
 }: Props) => (
   <div className="animate-fade-up rounded-2xl border border-line bg-white p-5" style={{ animationDelay: "0.12s" }}>
     <h2 className="heading text-lg font-semibold">Ready to match</h2>
@@ -106,7 +111,14 @@ export const ReadyCard = ({
         )}
       </>
     ) : (
-      <ul className="mt-5 flex flex-col gap-2 rounded-xl bg-canvas p-3.5 text-sm text-muted">
+      <>
+      {reviewHref && reviewCount > 0 && (
+        <Link href={reviewHref} className={cn(startStyles, "animate-none")}>
+          Review {reviewCount} bill{reviewCount === 1 ? "" : "s"}
+          <Arrow />
+        </Link>
+      )}
+      <ul className={cn("flex flex-col gap-2 rounded-xl bg-canvas p-3.5 text-sm text-muted", reviewHref && reviewCount > 0 ? "mt-3" : "mt-5")}>
         {missing.map((item) => (
           <li key={item} className="flex items-start gap-2">
             <span aria-hidden="true" className="mt-1.5 size-1.5 flex-none rounded-full bg-faint" />
@@ -114,6 +126,7 @@ export const ReadyCard = ({
           </li>
         ))}
       </ul>
+      </>
     )}
     <p className="mt-3 text-[13px] leading-normal text-subtle">It runs in the background. You can close this page and come back later.</p>
   </div>

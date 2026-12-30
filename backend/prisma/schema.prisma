@@ -49,6 +49,11 @@ model User {
   clients         Client[]             @relation("ClientOwner")
   stagedPurchases PurchaseStaging[]
   shareLinks      ShareLink[]
+  billFiles       BillFile[]
+  billCorrections BillCorrection[]
+
+  // when the user agreed that AI reading is for sample bills only (Module 6)
+  aiDemoAcknowledgedAt DateTime?
 
   @@map("users")
 }
@@ -113,11 +118,15 @@ enum PeriodStatus {
 enum SourceFileKind {
   gstr2b
   purchase
+  bill // one PDF or photo of a bill, read by AI (Module 6)
 }
 
 enum SourceFileStatus {
   staged // purchase file read, waiting for the user to confirm its columns
-  saved // rows are stored
+  saved // rows are stored (bills: confirmed, or checked automatically)
+  reading // bill: waiting for, or being read by, the AI
+  review // bill: read, but some fields need a person to check them
+  unreadable // bill: the AI couldn't read it; type the values in, or remove it
 }
 
 enum Gstr2bSection {
@@ -142,6 +151,7 @@ model Period {
   runs     MatchRun[]
   results  MatchResult[]
   shares   ShareLink[]
+  corrections BillCorrection[]
 
   @@unique([clientId, month])
   @@map("periods")
@@ -168,6 +178,9 @@ model SourceFile {
   invoices Gstr2bInvoice[]
   bills    PurchaseBill[]
   staging  PurchaseStaging?
+  reading  BillReading?
+  file     BillFile?
+  corrections BillCorrection[]
 
   @@index([periodId, kind])
   // finding staged files older than 24 hours
@@ -380,4 +393,59 @@ model ShareLink {
 
   @@index([periodId])
   @@map("share_links")
+}
+
+// ---------- Module 6: AI bill reading ----------
+
+// What the AI read from one bill, after our own checks.
+model BillReading {
+  sourceFileId String     @id @db.Uuid
+  sourceFile   SourceFile @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
+  // { field: { value, seen, confidence: high|medium|low, reason } }; null until read
+  fields       Json?
+  // every field came out High, so the bill was saved without a person checking it
+  autoChecked  Boolean    @default(false)
+  confirmedAt  DateTime?
+  attempts     Int        @default(0)
+  // safe text only, shown as "Couldn't read"
+  error        String?    @db.VarChar(300)
+  readAt       DateTime?
+
+  @@map("bill_readings")
+}
+
+// The bill itself, kept only so the Review page can show it: deleted when the
+// bill is confirmed or removed, and within 24 hours in any case.
+model BillFile {
+  sourceFileId String     @id @db.Uuid
+  sourceFile   SourceFile @relation(fields: [sourceFileId], references: [id], onDelete: Cascade)
+  ownerId      String     @db.Uuid
+  owner        User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  mimeType     String     @db.VarChar(50)
+  pages        Int        @default(1)
+  data         Bytes
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+  @@map("bill_files")
+}
+
+// Audit log: every value a person changed on the Review page.
+model BillCorrection {
+  id           String      @id @default(uuid()) @db.Uuid
+  periodId     String      @db.Uuid
+  period       Period      @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  // kept when the bill is later removed, so the log stays complete
+  sourceFileId String?     @db.Uuid
+  sourceFile   SourceFile? @relation(fields: [sourceFileId], references: [id], onDelete: SetNull)
+  userId       String      @db.Uuid
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  field        String      @db.VarChar(40)
+  aiValue      String?     @db.VarChar(300)
+  finalValue   String?     @db.VarChar(300)
+  at           DateTime    @default(now())
+
+  @@index([sourceFileId])
+  @@index([periodId])
+  @@map("bill_corrections")
 }

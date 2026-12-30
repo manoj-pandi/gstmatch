@@ -3,15 +3,18 @@
 
 export type SourceFile = {
   id: string;
-  kind: "gstr2b" | "purchase";
-  // purchase files wait in "staged" until the user confirms their columns
-  status: "staged" | "saved";
+  kind: "gstr2b" | "purchase" | "bill";
+  // purchase files wait in "staged" until the user confirms their columns;
+  // bills (Module 6): reading -> review | unreadable -> saved
+  status: "staged" | "saved" | "reading" | "review" | "unreadable";
   name: string;
   size: number;
   rowCount: number;
   warningCount: number;
   uploadedAt: string;
 };
+
+export type BillFile = SourceFile & { autoChecked: boolean; error: string | null };
 
 export type PeriodStatus = "draft" | "ready" | "matching" | "done" | "failed";
 
@@ -31,6 +34,13 @@ export type PeriodSummary = {
     skipped: string[];
   };
   purchases: { files: SourceFile[]; rows: number; warnings: number };
+  // PDF and photo bills read by AI (Module 6, demo only)
+  bills: {
+    files: BillFile[];
+    // being read, waiting for review or unreadable: matching waits for these
+    pending: number;
+    ai: { enabled: boolean; acknowledged: boolean; maxBills: number };
+  };
   // files are complete: matching can start (or run again)
   ready: boolean;
   // the latest matching run (Module 4)
@@ -114,6 +124,20 @@ export const PHOTO_MESSAGE = "Reading PDF and photo bills comes in a later updat
 
 export const extensionOf = (name: string) => (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? "").toUpperCase();
 const PHOTO_EXTENSIONS = new Set(["PDF", "JPG", "JPEG", "PNG", "HEIC", "HEIF", "WEBP", "GIF", "TIF", "TIFF", "BMP"]);
+// what AI reading takes (the server checks the real content again)
+const BILL_EXTENSIONS = new Set(["PDF", "JPG", "JPEG", "PNG", "WEBP"]);
+export const BILL_ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+
+export const isPhotoOrPdf = (file: File) => PHOTO_EXTENSIONS.has(extensionOf(file.name));
+
+export const checkBillFile = (file: File): string | null => {
+  const extension = extensionOf(file.name);
+  if (extension === "HEIC" || extension === "HEIF") return "This is an HEIC photo (the iPhone format). Export it as JPG and try again.";
+  if (!BILL_EXTENSIONS.has(extension)) return "Upload bills as PDF, JPG, PNG or WEBP.";
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return `This file is over ${MAX_UPLOAD_MB} MB. Take a smaller photo or scan.`;
+  if (file.size === 0) return "This file is empty.";
+  return null;
+};
 
 // A first check in the browser. The server checks the real content again.
 export const checkPurchaseFile = (file: File): string | null => {

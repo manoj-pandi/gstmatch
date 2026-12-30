@@ -92,9 +92,11 @@ type TableOptions = {
   relations?: Relations;
   // deleting a row here also deletes rows there: [table, foreign key] (onDelete: Cascade)
   cascades?: [string, string][];
+  // deleting a row here empties the foreign key there: [table, foreign key] (onDelete: SetNull)
+  nullifies?: [string, string][];
 };
 
-const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [] }: TableOptions) => {
+const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [], nullifies = [] }: TableOptions) => {
   const rows: Row[] = [];
 
   const clashes = (row: Row, others: Row[]) =>
@@ -112,6 +114,9 @@ const makeTable = ({ defaults, uniqueKeys = [], relations = {}, cascades = [] }:
       for (const [tableName, foreignKey] of cascades) {
         const child = tables.get(tableName);
         child?.removeWhere((candidate) => candidate[foreignKey] === row.id);
+      }
+      for (const [tableName, foreignKey] of nullifies) {
+        for (const candidate of tables.get(tableName)?.rows ?? []) if (candidate[foreignKey] === row.id) candidate[foreignKey] = null;
       }
     }
     return doomed.length;
@@ -182,11 +187,12 @@ export const createFakeDb = () => {
       emailVerifiedAt: null,
       sessionVersion: 0,
       currentClientId: null,
+      aiDemoAcknowledgedAt: null,
       createdAt: nextDate(),
       updatedAt: new Date(),
     }),
     uniqueKeys: ["email", "googleId"],
-    cascades: [["client", "ownerId"], ["passwordResetToken", "userId"], ["purchaseStaging", "ownerId"], ["shareLink", "createdById"]],
+    cascades: [["client", "ownerId"], ["passwordResetToken", "userId"], ["purchaseStaging", "ownerId"], ["shareLink", "createdById"], ["billFile", "ownerId"], ["billCorrection", "userId"]],
   });
   const passwordResetToken = define("passwordResetToken", {
     defaults: () => ({ id: randomUUID(), usedAt: null, createdAt: nextDate() }),
@@ -201,7 +207,7 @@ export const createFakeDb = () => {
     defaults: () => ({ id: randomUUID(), status: "draft", createdAt: nextDate(), updatedAt: new Date() }),
     uniqueKeys: [["clientId", "month"]],
     relations: { client: ["client", "clientId"] },
-    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"], ["matchRun", "periodId"], ["matchResult", "periodId"], ["shareLink", "periodId"]],
+    cascades: [["sourceFile", "periodId"], ["gstr2bInvoice", "periodId"], ["purchaseBill", "periodId"], ["matchRun", "periodId"], ["matchResult", "periodId"], ["shareLink", "periodId"], ["billCorrection", "periodId"]],
   });
   const sourceFile = define("sourceFile", {
     defaults: () => ({
@@ -214,7 +220,8 @@ export const createFakeDb = () => {
       uploadedAt: nextDate(),
     }),
     relations: { period: ["period", "periodId"] },
-    cascades: [["gstr2bInvoice", "sourceFileId"], ["purchaseBill", "sourceFileId"], ["purchaseStaging", "sourceFileId"]],
+    cascades: [["gstr2bInvoice", "sourceFileId"], ["purchaseBill", "sourceFileId"], ["purchaseStaging", "sourceFileId"], ["billReading", "sourceFileId"], ["billFile", "sourceFileId"]],
+    nullifies: [["billCorrection", "sourceFileId"]],
   });
   const gstr2bInvoice = define("gstr2bInvoice", { defaults: () => ({ id: randomUUID() }) });
   const purchaseBill = define("purchaseBill", { defaults: () => ({ id: randomUUID(), createdAt: nextDate() }) });
@@ -250,7 +257,15 @@ export const createFakeDb = () => {
     relations: { period: ["period", "periodId"] },
   });
 
-  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging, matchRun, matchResult, shareLink];
+  // Module 6: AI bill reading
+  const billReading = define("billReading", {
+    defaults: () => ({ fields: null, autoChecked: false, confirmedAt: null, attempts: 0, error: null, readAt: null }),
+    uniqueKeys: ["sourceFileId"],
+  });
+  const billFile = define("billFile", { defaults: () => ({ pages: 1 }), uniqueKeys: ["sourceFileId"] });
+  const billCorrection = define("billCorrection", { defaults: () => ({ id: randomUUID(), at: nextDate() }) });
+
+  const all = [user, passwordResetToken, client, period, sourceFile, gstr2bInvoice, purchaseBill, purchaseStaging, matchRun, matchResult, shareLink, billReading, billFile, billCorrection];
   const reset = () => all.forEach((table) => (table.rows.length = 0));
 
   const fake = {
@@ -265,6 +280,9 @@ export const createFakeDb = () => {
     matchRun,
     matchResult,
     shareLink,
+    billReading,
+    billFile,
+    billCorrection,
     reset,
     // tests run one request at a time, so a transaction is just the callback
     $transaction: async <T>(work: (tx: typeof fake) => Promise<T>) => work(fake),

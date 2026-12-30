@@ -1,0 +1,179 @@
+{
+  "client": {
+    "name": "Acme Traders",
+    "gstin": "27AAPFU0939F1ZV"
+  },
+  "month": "2026-11",
+  "bills": [
+    {
+      "file": "01-kestral-KPF-3321.pdf",
+      "case": "Clean PDF. In the November 2B but not in the register: it turns 'only in 2B' into a match.",
+      "fields": {
+        "supplierName": "Kestral Pipes & Fittings",
+        "supplierGstin": "27ZZHFK8008S1ZI",
+        "invoiceNo": "KPF-3321",
+        "invoiceDate": "2026-11-14",
+        "taxableValue": "18900.00",
+        "igst": "0.00",
+        "cgst": "1701.00",
+        "sgst": "1701.00",
+        "cess": "0.00",
+        "total": "22302.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "02-novaloom-NT-5530.pdf",
+      "case": "Clean PDF, two items, 5% GST.",
+      "fields": {
+        "supplierName": "Novaloom Textiles",
+        "supplierGstin": "27ZZDFN4004N1Z5",
+        "invoiceNo": "NT/26-27/5530",
+        "invoiceDate": "2026-11-06",
+        "taxableValue": "22400.00",
+        "igst": "0.00",
+        "cgst": "560.00",
+        "sgst": "560.00",
+        "cess": "0.00",
+        "total": "23520.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "03-ironvale-IF-2290-igst.pdf",
+      "case": "Supplier in Delhi: IGST, not CGST + SGST.",
+      "fields": {
+        "supplierName": "Ironvale Fasteners",
+        "supplierGstin": "07ZZKFI1111V1ZV",
+        "invoiceNo": "IF-2290",
+        "invoiceDate": "2026-11-19",
+        "taxableValue": "16680.00",
+        "igst": "3002.40",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "total": "19682.40",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "04-pinecrest-PC-0871-wrong-total.pdf",
+      "case": "The bill's own total is ₹100 too high (8,288 is right). The AI should read 8,388; the total check flags it Low.",
+      "fields": {
+        "supplierName": "Pinecrest Packaging",
+        "supplierGstin": "27ZZJCP1010U1ZX",
+        "invoiceNo": "PC-0871",
+        "invoiceDate": "2026-11-21",
+        "taxableValue": "7400.00",
+        "igst": "0.00",
+        "cgst": "444.00",
+        "sgst": "444.00",
+        "cess": "0.00",
+        "total": "8388.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "05-glimmer-GGW-4417-smudged.png",
+      "case": "Photo-like PNG with an ink smudge over the end of the invoice number.",
+      "fields": {
+        "supplierName": "Glimmer Glass Works",
+        "supplierGstin": "27ZZMCG1313X1ZR",
+        "invoiceNo": "GGW/4417",
+        "invoiceDate": "2026-11-09",
+        "taxableValue": "14400.00",
+        "igst": "0.00",
+        "cgst": "1296.00",
+        "sgst": "1296.00",
+        "cess": "0.00",
+        "total": "16992.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "06-northwind-NTM-1186-rotated.png",
+      "case": "Photo-like PNG, turned about 4 degrees and slightly blurred.",
+      "fields": {
+        "supplierName": "Northwind Tools Mart",
+        "supplierGstin": "27ZZNFN1414Y1Z9",
+        "invoiceNo": "NTM-1186",
+        "invoiceDate": "2026-11-12",
+        "taxableValue": "11200.00",
+        "igst": "0.00",
+        "cgst": "1008.00",
+        "sgst": "1008.00",
+        "cess": "0.00",
+        "total": "13216.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "07-tamarind-TOS-7702-blurry.jpg",
+      "case": "Blurry JPG on a beige 'paper' background.",
+      "fields": {
+        "supplierName": "Tamarind Office Supplies",
+        "supplierGstin": "27ZZOFT1515Z1ZY",
+        "invoiceNo": "TOS-7702",
+        "invoiceDate": "2026-11-25",
+        "taxableValue": "13950.00",
+        "igst": "0.00",
+        "cgst": "837.00",
+        "sgst": "837.00",
+        "cess": "0.00",
+        "total": "15624.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "08-saffronfield-SA-0912-two-pages.pdf",
+      "case": "Two pages: the items on page 1, the tax and total on page 2.",
+      "fields": {
+        "supplierName": "Saffronfield Agencies",
+        "supplierGstin": "27ZZLFS1212W1ZE",
+        "invoiceNo": "SA/0912",
+        "invoiceDate": "2026-11-03",
+        "taxableValue": "19880.00",
+        "igst": "0.00",
+        "cgst": "1789.20",
+        "sgst": "1789.20",
+        "cess": "0.00",
+        "total": "23458.40",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "09-brightwick-BWC-7904-igst.webp",
+      "case": "WEBP, faded print, Karnataka supplier (IGST at 28%).",
+      "fields": {
+        "supplierName": "Brightwick Cement Co",
+        "supplierGstin": "29ZZCCB3003M1ZP",
+        "invoiceNo": "BWC-7904",
+        "invoiceDate": "2026-11-17",
+        "taxableValue": "54400.00",
+        "igst": "15232.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "total": "69632.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    },
+    {
+      "file": "10-velmora-VP-1O05-lookalike.pdf",
+      "case": "Invoice number with a capital O between digits (VP-1O05): easy to read as zero.",
+      "fields": {
+        "supplierName": "Velmora Plywood",
+        "supplierGstin": "24ZZGFV7007R1ZJ",
+        "invoiceNo": "VP-1O05",
+        "invoiceDate": "2026-11-27",
+        "taxableValue": "55200.00",
+        "igst": "9936.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "total": "65136.00",
+        "placeOfSupply": "Maharashtra"
+      }
+    }
+  ]
+}

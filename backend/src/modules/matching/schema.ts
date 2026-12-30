@@ -49,6 +49,8 @@ export type PublicTotals = {
   counts: Record<Bucket, number>;
   duplicates: number;
   billsCompared: number;
+  // of those, bills read by AI (Module 6)
+  aiBills: number;
   invoicesCompared: number;
   safeToClaim: number;
   atRisk: number;

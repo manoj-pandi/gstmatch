@@ -16,7 +16,7 @@ GSTMatch helps an accountant reconcile GST for many client businesses. Each mont
 - **Backend:** Express 5, TypeScript, Prisma 7, deployed on Render
 - **Database:** PostgreSQL on Supabase (free tier)
 - **Jobs:** pg-boss (Module 4)
-- **AI:** Google Gemini, free tier, demo data only (Module 6)
+- **AI:** Google Gemini, free tier, demo data only (Module 6). Off unless `AI_READING_ENABLED=true` and a `GEMINI_API_KEY` are set.
 
 ## Project structure
 
@@ -45,5 +45,6 @@ cd frontend; npm install; npm run dev                  # http://localhost:3000
    GSTR-2B Excel import is based on the portal's known layout; JSON is the recommended format.
 4. Matching engine ✅ (background matching with pg-boss, Processing and Process failed pages)
 5. Reports ✅ (report with filters, supplier messages, Excel, PDF via print, 30-day share link, reports list with carry-forward)
-6. AI bill reading + Review
+6. AI bill reading + Review ✅ (demo only: Gemini free tier reads sample PDF and photo bills; a Review page for the values it isn't sure about; fake bills in `samples/bills/`)
+   Bill files are kept only until you review them, and deleted within 24 hours.
 7. Dashboard

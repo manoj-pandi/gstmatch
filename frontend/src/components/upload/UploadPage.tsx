@@ -12,8 +12,10 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { api, ApiError } from "@/lib/api";
 import { startMatching } from "@/lib/matching";
 import {
+  checkBillFile,
   checkGstr2bFile,
   checkPurchaseFile,
+  isPhotoOrPdf,
   MAX_PURCHASE_FILES,
   type MappingResult,
   type PeriodSummary,
@@ -24,6 +26,7 @@ import { routes } from "@/lib/routes";
 import { keepGstr2bFor, takeGstr2bFor } from "@/lib/pendingUpload";
 import { goToLoginAfterSessionEnd } from "@/lib/session";
 import { uploadFile } from "@/lib/upload";
+import { AiDemoDialog } from "./AiDemoDialog";
 import { readMismatch } from "./Gstr2bAlert";
 import { Gstr2bCard, type Gstr2bState } from "./Gstr2bCard";
 import { MappingDialog } from "./MappingDialog";
@@ -144,6 +147,8 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
   const nextKey = useRef(0);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  // bills dropped before the demo-only confirmation, sent once it's ticked
+  const [billsWaiting, setBillsWaiting] = useState<File[]>([]);
 
   // The sidebar should show the client this month belongs to (once, on arrival).
   const { pick, current, status: clientsStatus, refreshClients } = clients;
@@ -156,7 +161,7 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
 
   // The switcher's status pill follows this month: refresh the client list
   // when the files or the status change (not on arrival: it was just loaded).
-  const fileKey = `${summary.status}|${summary.gstr2b?.file.id ?? ""}|${summary.purchases.files.map((file) => `${file.id}:${file.status}`).join(",")}`;
+  const fileKey = `${summary.status}|${summary.gstr2b?.file.id ?? ""}|${[...summary.purchases.files, ...summary.bills.files].map((file) => `${file.id}:${file.status}`).join(",")}`;
   const lastFileKey = useRef(fileKey);
   useEffect(() => {
     if (lastFileKey.current === fileKey) return;
@@ -238,8 +243,78 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
     }
   };
 
-  const addPurchaseFiles = (files: File[]) => {
+  // ----- PDF and photo bills (Module 6, demo only) -----
+  const sendBill = async (file: File, key: string) => {
+    try {
+      const { period } = await uploadFile<{ period: PeriodSummary }>(`/api/periods/${summary.id}/bills`, file, {
+        onProgress: (progress) => setUpload(key, { progress }),
+      });
+      setUploads((list) => list.filter((upload) => upload.key !== key));
+      setSummary(period);
+    } catch (error) {
+      setUpload(key, { error: failed(error, "Couldn’t upload this bill. Please try again.") });
+    }
+  };
+
+  const addBills = (files: File[], acknowledged = summary.bills.ai.acknowledged) => {
+    const { ai } = summary.bills;
+    if (!acknowledged) {
+      setBillsWaiting((list) => [...list, ...files]);
+      return;
+    }
+    const room = ai.maxBills - summary.bills.files.length - uploads.filter((upload) => !upload.error && upload.key.startsWith("b")).length;
+    const accepted = files.slice(0, Math.max(0, room));
+    if (accepted.length < files.length) {
+      setNotice(`A month can have up to ${ai.maxBills} bills to read with AI, so ${files.length - accepted.length} bill${files.length - accepted.length === 1 ? " wasn’t" : "s weren’t"} added.`);
+    }
+    for (const file of accepted) {
+      const key = `b${nextKey.current++}`;
+      const problem = checkBillFile(file);
+      setUploads((list) => [...list, { key, name: file.name, progress: 0, error: problem ?? undefined, errorCount: problem ? 1 : 0 }]);
+      if (!problem) void sendBill(file, key);
+    }
+  };
+
+  // the demo is confirmed (stored on the user): send what was waiting
+  const demoAgreed = () => {
+    const files = billsWaiting;
+    setBillsWaiting([]);
+    setSummary((prev) => (prev ? { ...prev, bills: { ...prev.bills, ai: { ...prev.bills.ai, acknowledged: true } } } : prev));
+    addBills(files, true);
+  };
+
+  // While the AI reads, ask again every 3 seconds (each ask gives up after 8).
+  const reading = summary.bills.files.some((file) => file.status === "reading");
+  useEffect(() => {
+    if (!reading) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(async () => {
+        try {
+          const { period } = await api<{ period: PeriodSummary }>(`/api/periods/${summary.id}`, { timeoutMs: 8000 });
+          if (!cancelled) setSummary(period);
+        } catch {
+          // a slow or failed ask: try again next time
+        }
+        if (!cancelled) poll();
+      }, 3000);
+    };
+    poll();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [reading, summary.id, setSummary]);
+
+  const addPurchaseFiles = (all: File[]) => {
     setNotice(null);
+    // with AI reading on, PDFs and photos are bills for the AI; otherwise they
+    // fall through to the purchase-file check and its "later update" message
+    const bills = summary.bills.ai.enabled ? all.filter(isPhotoOrPdf) : [];
+    const files = all.filter((file) => !bills.includes(file));
+    if (bills.length) addBills(bills);
+    if (!files.length) return;
     const room = MAX_PURCHASE_FILES - summary.purchases.files.length - uploads.filter((upload) => !upload.error).length;
     const accepted = files.slice(0, Math.max(0, room));
     if (accepted.length < files.length) {
@@ -317,7 +392,13 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
   const missing: string[] = [];
   if (!summary.gstr2b) missing.push("Add this month’s GSTR-2B.");
   if (staged.length) missing.push(`Check the columns of ${staged.length} purchase file${staged.length === 1 ? "" : "s"}.`);
-  else if (summary.purchases.rows === 0) missing.push("Add the purchase register (Excel or CSV).");
+  else if (summary.purchases.rows === 0 && !summary.bills.files.some((file) => file.status === "saved")) {
+    missing.push(summary.bills.ai.enabled ? "Add the purchase register (Excel or CSV) or bills." : "Add the purchase register (Excel or CSV).");
+  }
+  const billsReading = summary.bills.files.filter((file) => file.status === "reading").length;
+  const billsToCheck = summary.bills.files.filter((file) => file.status === "review" || file.status === "unreadable").length;
+  if (billsReading) missing.push(`Wait for the AI to read ${billsReading} bill${billsReading === 1 ? "" : "s"}.`);
+  if (billsToCheck) missing.push(`Check ${billsToCheck} bill${billsToCheck === 1 ? "" : "s"} on the Review page.`);
   const uploadingCount = uploads.filter((upload) => !upload.error).length + (gstr2b.uploading ? 1 : 0);
   const locked = summary.status === "matching";
 
@@ -341,6 +422,9 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
             />
             <PurchaseCard
               files={summary.purchases.files}
+              bills={summary.bills.files}
+              aiEnabled={summary.bills.ai.enabled}
+              reviewHref={routes.review(summary.id)}
               uploads={uploads}
               removing={removing}
               onFiles={addPurchaseFiles}
@@ -356,7 +440,9 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
           <>
             <ReadyCard
               invoices={summary.gstr2b?.invoices ?? 0}
-              aiBills={null}
+              aiBills={summary.bills.ai.enabled || summary.bills.files.length ? summary.bills.files.length : null}
+              reviewHref={billsToCheck ? routes.review(summary.id) : undefined}
+              reviewCount={billsToCheck}
               rows={summary.purchases.rows}
               warnings={summary.purchases.warnings}
               uploadingCount={uploadingCount}
@@ -372,6 +458,7 @@ const UploadView = ({ summary, setSummary }: ViewProps) => {
           </>
         }
       />
+      <AiDemoDialog open={billsWaiting.length > 0} billCount={billsWaiting.length} onAgreed={demoAgreed} onClose={() => setBillsWaiting([])} />
       {mapping && <MappingDialog key={mapping.file.id} staged={mapping} onClose={closeMapping} onSaved={onSaved} onExpired={onExpired} />}
     </>
   );

@@ -29,6 +29,9 @@ All of them are checked at startup (`src/config/env.ts`). A missing or wrong one
 | `JWT_SECRET` | 48+ random characters | signs the login cookie. Changing it logs everyone out. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | "Continue with Google". Empty means off. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional | password-reset emails. Empty means the link is printed in the terminal (not in production). |
+| `AI_READING_ENABLED` | `false` | `true` turns on AI bill reading (Module 6, demo only). Needs `GEMINI_API_KEY` too. |
+| `GEMINI_API_KEY` | optional | a free Gemini API key from https://aistudio.google.com/apikey. Never logged. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | the Gemini model that reads bills |
 
 ## Scripts
 
@@ -43,6 +46,8 @@ All of them are checked at startup (`src/config/env.ts`). A missing or wrong one
 | `npm run db:deploy` | apply committed migrations (what Render runs) |
 | `npm run db:status` | show which migrations are applied |
 | `npm run sample-check` | run the matching engine on `samples/` and print the case table |
+| `npm run bills` | rebuild the 10 fake bills in `samples/bills/` and their `truth.json` |
+| `npm run ai-check` | read `samples/bills/` with the real Gemini (needs `GEMINI_API_KEY`) and print field-by-field accuracy |
 
 ## Database connection (why two URLs)
 
@@ -97,6 +102,15 @@ Render's free plan blocks SMTP, so emails go through Resend's HTTP API (free tie
 - Create an API key at resend.com.
 - `EMAIL_FROM` must use a domain you've verified there.
 - Without a domain, `onboarding@resend.dev` can only send to your own Resend account email.
+
+## AI bill reading (Module 6, demo only)
+
+Gemini's free tier may use what you send to improve Google's products, so AI reading is for **sample bills only**:
+it is off unless `AI_READING_ENABLED=true` and `GEMINI_API_KEY` are set, and each user confirms once before the first AI upload.
+
+- Bill files are kept only until you review them, and deleted within 24 hours (an hourly job removes expired ones). Their contents are never logged.
+- The bill is data, never instructions: the prompt says so, the model must answer JSON in a fixed schema, and every answer is checked with zod.
+- Try it: set the two variables in `.env`, restart, and upload the fake bills from `samples/bills/`. `npm run ai-check` prints how many fields Gemini read right on those bills.
 
 ## Deploy on Render
 

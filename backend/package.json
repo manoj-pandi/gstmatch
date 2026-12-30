@@ -20,7 +20,9 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "samples": "tsx scripts/makeSamples.ts",
-    "sample-check": "tsx scripts/sampleCheck.ts"
+    "sample-check": "tsx scripts/sampleCheck.ts",
+    "bills": "tsx scripts/makeBills.ts",
+    "ai-check": "tsx --env-file-if-exists=.env scripts/aiCheck.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

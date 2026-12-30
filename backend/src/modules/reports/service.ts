@@ -91,8 +91,8 @@ const billsInBooks = (totals: Totals) => totals.billsCompared - totals.duplicate
 const reportNumbers = (data: ReportData) => ({
   billsInBooks: billsInBooks(data.totals),
   // AI bill reading is Module 6; until then every bill comes from Excel or CSV
-  aiBills: 0,
-  excelBills: billsInBooks(data.totals),
+  aiBills: data.totals.aiBills ?? 0,
+  excelBills: billsInBooks(data.totals) - (data.totals.aiBills ?? 0),
   atRiskNow: rupees(data.atRiskNowPaise),
   resolvedAmount: rupees(data.resolvedPaise),
   resolvedCount: data.resolutions.size,

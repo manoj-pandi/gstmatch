@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/app/ComingSoon";
+import { Suspense } from "react";
+import { ReviewHome } from "@/components/review/ReviewHome";
 
 export const metadata: Metadata = { title: "Review bills" };
 
-// Stand-in until Module 6 (AI bill reading + Review) builds the real page.
+// /review: "Review bills" in the sidebar opens the picked client's latest
+// month with AI-read bills to check (Module 6).
 export default function Page() {
-  return <ComingSoon title="Review bills" module="Module 6: Review" />;
+  return (
+    <Suspense fallback={null}>
+      <ReviewHome />
+    </Suspense>
+  );
 }

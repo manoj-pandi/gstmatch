@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { aiReadingOn, env } from "../../config/env.js";
 import { db } from "../../db.js";
 import type { Client, Period, Prisma, SourceFile } from "../../generated/prisma/client.js";
 import { HttpError } from "../../lib/httpError.js";
 import type { PublicUser } from "../auth/schema.js";
+import { MAX_BILLS } from "../bills/schema.js";
 import { findOwnClient } from "../clients/service.js";
 import { monthLabel, paiseToDecimal } from "./parsers/cells.js";
 import {
@@ -87,25 +89,27 @@ const findOwnFile = async (ownerId: string, fileId: string) => {
 };
 
 // Files can change while the month is being collected, not while matching runs (Module 4).
-const assertEditable = (period: Period) => {
+export const assertEditable = (period: Period) => {
   if (period.status === "matching") {
     throw new HttpError(409, "Matching is running for this month. Wait for it to finish, then change the files.");
   }
 };
 
-// "ready" = a GSTR-2B and at least one purchase file with saved rows.
+// "ready" = a GSTR-2B, at least one saved purchase file or confirmed AI bill,
+// and no AI bill still being read or waiting for review (Module 6).
 // Called after every change to the files. If the month was already matched,
 // those results no longer fit the files: they're marked stale (still shown,
 // with a "run again" banner) and the month goes back to ready or draft.
-const refreshStatus = async (tx: Tx, periodId: string) => {
-  const [gstr2b, purchases] = await Promise.all([
+export const refreshStatus = async (tx: Tx, periodId: string) => {
+  const [gstr2b, purchases, pendingBills] = await Promise.all([
     tx.sourceFile.count({ where: { periodId, kind: "gstr2b" } }),
-    tx.sourceFile.count({ where: { periodId, kind: "purchase", status: "saved" } }),
+    tx.sourceFile.count({ where: { periodId, kind: { in: ["purchase", "bill"] }, status: "saved" } }),
+    tx.sourceFile.count({ where: { periodId, kind: "bill", status: { in: ["reading", "review", "unreadable"] } } }),
   ]);
   await tx.matchRun.updateMany({ where: { periodId, status: "done", stale: false }, data: { stale: true } });
   await tx.period.updateMany({
     where: { id: periodId, status: { in: ["draft", "ready", "done", "failed"] } },
-    data: { status: gstr2b > 0 && purchases > 0 ? "ready" : "draft" },
+    data: { status: gstr2b > 0 && purchases > 0 && pendingBills === 0 ? "ready" : "draft" },
   });
 };
 
@@ -142,10 +146,14 @@ export const listPeriods = async (ownerId: string, clientId: string) => {
   return periods.map((period) => ({ id: period.id, month: period.month, monthLabel: monthLabel(period.month), status: period.status }));
 };
 
-const buildSummary = async (period: Period, client: Client): Promise<PeriodSummary> => {
+const buildSummary = async (period: Period, client: Client, ownerId: string): Promise<PeriodSummary> => {
   const files = await db.sourceFile.findMany({ where: { periodId: period.id }, orderBy: { uploadedAt: "asc" } });
   const gstr2bFile = files.find((file) => file.kind === "gstr2b");
   const purchaseFiles = files.filter((file) => file.kind === "purchase");
+  const billFiles = files.filter((file) => file.kind === "bill");
+  const readings = billFiles.length > 0 ? await db.billReading.findMany({ where: { sourceFileId: { in: billFiles.map((file) => file.id) } } }) : [];
+  const readingOf = new Map(readings.map((reading) => [reading.sourceFileId, reading]));
+  const owner = await db.user.findUnique({ where: { id: ownerId } });
   const saved = purchaseFiles.filter((file) => file.status === "saved");
   const details = (gstr2bFile?.details ?? {}) as Partial<Gstr2bSummary>;
   const lastRun = await db.matchRun.findFirst({ where: { periodId: period.id }, orderBy: { createdAt: "desc" } });
@@ -173,6 +181,15 @@ const buildSummary = async (period: Period, client: Client): Promise<PeriodSumma
       rows: saved.reduce((sum, file) => sum + file.rowCount, 0),
       warnings: saved.reduce((sum, file) => sum + file.warningCount, 0),
     },
+    bills: {
+      files: billFiles.map((file) => ({
+        ...toPublicFile(file),
+        autoChecked: readingOf.get(file.id)?.autoChecked ?? false,
+        error: readingOf.get(file.id)?.error ?? null,
+      })),
+      pending: billFiles.filter((file) => file.status !== "saved").length,
+      ai: { enabled: aiReadingOn(env), acknowledged: Boolean(owner?.aiDemoAcknowledgedAt), maxBills: MAX_BILLS },
+    },
     // files are complete, so matching can start (or run again)
     ready: period.status === "ready" || period.status === "done" || period.status === "failed",
     match: lastRun
@@ -190,7 +207,7 @@ const buildSummary = async (period: Period, client: Client): Promise<PeriodSumma
 
 export const getPeriodSummary = async (ownerId: string, periodId: string) => {
   const { period, client } = await findOwnPeriod(ownerId, periodId);
-  return buildSummary(period, client);
+  return buildSummary(period, client, ownerId);
 };
 
 // ---------- GSTR-2B ----------

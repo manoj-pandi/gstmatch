@@ -103,6 +103,7 @@ const TAG_COLOURS: Record<string, string> = {
   JPG: "bg-info-bg text-info",
   JPEG: "bg-info-bg text-info",
   PNG: "bg-info-bg text-info",
+  WEBP: "bg-info-bg text-info",
   XLSX: "bg-ok-bg text-ok",
   CSV: "bg-ok-bg text-ok",
   JSON: "bg-brand-tint text-brand-hover",

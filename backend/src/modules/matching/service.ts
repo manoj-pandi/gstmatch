@@ -39,10 +39,12 @@ const toDate = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00.000Z`) :
 const loadInput = async (period: Period) => {
   const invoices = await db.gstr2bInvoice.findMany({ where: { periodId: period.id } });
   // bills in upload order, then row order: decides which copy of a duplicate counts
+  // Excel/CSV registers and confirmed AI-read bills (Module 6) are matched the same way
   const files = await db.sourceFile.findMany({
-    where: { periodId: period.id, kind: "purchase", status: "saved" },
+    where: { periodId: period.id, kind: { in: ["purchase", "bill"] }, status: "saved" },
     orderBy: { uploadedAt: "asc" },
   });
+  const aiFiles = new Set(files.filter((file) => file.kind === "bill").map((file) => file.id));
   const fileOrder = new Map(files.map((file, index) => [file.id, index]));
   const bills = await db.purchaseBill.findMany({ where: { periodId: period.id, sourceFileId: { in: files.map((file) => file.id) } } });
 
@@ -80,7 +82,8 @@ const loadInput = async (period: Period) => {
     cess: toPaise(row.cess),
     total: toPaiseOrNull(row.total),
   }));
-  return { invoices: portal, bills: books };
+  const aiBillIds = new Set(bills.filter((bill) => aiFiles.has(bill.sourceFileId)).map((bill) => bill.id));
+  return { invoices: portal, bills: books, aiBillIds };
 };
 
 const resultRow = (runId: string, periodId: string, row: MatchRow, sortOrder: number) => ({
@@ -137,7 +140,7 @@ export const processRun = async (runId: string, { retryCount = 0, retryLimit = 1
   });
 
   try {
-    const { invoices, bills } = await loadInput(period);
+    const { invoices, bills, aiBillIds } = await loadInput(period);
     await setStep(runId, "checking");
     // a switch for trying the "failed" screen locally; never in production
     if (process.env.MATCH_FORCE_FAIL === "1" && env.NODE_ENV !== "production") {
@@ -145,6 +148,8 @@ export const processRun = async (runId: string, { retryCount = 0, retryLimit = 1
     }
     await setStep(runId, "matching");
     const result = runEngine({ month: period.month, client: { name: client.name, gstin: client.gstin }, bills, invoices });
+    // for the report's "N read by AI · N from Excel"
+    result.totals.aiBills = result.rows.filter((row) => row.counted && row.billId && aiBillIds.has(row.billId)).length;
     await setStep(runId, "writing");
 
     await db.$transaction(async (tx) => {
@@ -242,6 +247,7 @@ export const publicTotals = (totals: Totals): PublicTotals => ({
   counts: totals.counts,
   duplicates: totals.duplicates,
   billsCompared: totals.billsCompared,
+  aiBills: totals.aiBills ?? 0,
   invoicesCompared: totals.invoicesCompared,
   safeToClaim: rupees(totals.safeToClaimPaise),
   atRisk: rupees(totals.atRiskPaise),
@@ -252,18 +258,24 @@ export const publicTotals = (totals: Totals): PublicTotals => ({
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-IN")} ${count === 1 ? one : many}`;
 
-type Facts = { invoices: number; suppliers: number; bills: number; files: number; warnings: number };
+type Facts = { invoices: number; suppliers: number; bills: number; files: number; warnings: number; aiBills: number; autoChecked: number };
 
 const loadFacts = async (periodId: string): Promise<Facts> => {
   const files = await db.sourceFile.findMany({ where: { periodId } });
   const gstr2b = files.find((file) => file.kind === "gstr2b");
   const saved = files.filter((file) => file.kind === "purchase" && file.status === "saved");
+  const aiBills = files.filter((file) => file.kind === "bill" && file.status === "saved");
+  const autoChecked = aiBills.length
+    ? await db.billReading.count({ where: { sourceFileId: { in: aiBills.map((file) => file.id) }, autoChecked: true, confirmedAt: null } })
+    : 0;
   const details = (gstr2b?.details ?? {}) as Partial<Gstr2bSummary>;
   return {
     invoices: details.invoices ?? gstr2b?.rowCount ?? 0,
     suppliers: details.suppliers ?? 0,
-    bills: saved.reduce((sum, file) => sum + file.rowCount, 0),
-    files: saved.length,
+    bills: saved.reduce((sum, file) => sum + file.rowCount, 0) + aiBills.length,
+    files: saved.length + aiBills.length,
+    aiBills: aiBills.length,
+    autoChecked,
     warnings: saved.reduce((sum, file) => sum + file.warningCount, 0),
   };
 };
@@ -282,7 +294,14 @@ const buildSteps = (run: MatchRun | null, facts: Facts, totals: Totals | null): 
   const issues = totals ? totals.counts.mismatch + totals.counts.missing_in_2b : 0;
   const def: { key: StepKey; step: RunStep | null; title: string; detail: string }[] = [
     { key: "reading", step: "reading", title: "Reading GSTR-2B", detail: `${plural(facts.invoices, "invoice")} from ${plural(facts.suppliers, "supplier")}` },
-    { key: "ai", step: null, title: "Reading bills with AI", detail: "Comes in a later update. Excel and CSV rows are used as they are." },
+    {
+      key: "ai",
+      step: null,
+      title: "Reading bills with AI",
+      detail: facts.aiBills
+        ? `${plural(facts.aiBills, "bill")} read · ${facts.autoChecked} checked automatically · ${facts.aiBills - facts.autoChecked} checked by you`
+        : "No PDF or photo bills this month. Excel and CSV rows are used as they are.",
+    },
     {
       key: "checking",
       step: "checking",
@@ -306,7 +325,9 @@ const buildSteps = (run: MatchRun | null, facts: Facts, totals: Totals | null): 
     },
     { key: "done", step: "done", title: "Matching complete", detail: run?.status === "done" ? "The report is ready" : "The report opens here when it’s done" },
   ];
-  return def.map(({ key, step, title, detail }) => ({ key, title, detail, state: step ? stateOf(step) : "skipped" }));
+  // AI bills are all read and checked before matching can start, so that step is done
+  const aiState = (): MatchStep["state"] => (facts.aiBills > 0 && run ? "done" : "skipped");
+  return def.map(({ key, step, title, detail }) => ({ key, title, detail, state: step ? stateOf(step) : key === "ai" ? aiState() : "skipped" }));
 };
 
 const buildActivity = (run: MatchRun | null, facts: Facts, totals: Totals | null) => {

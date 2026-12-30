@@ -168,10 +168,11 @@ export const ProcessingPage = ({ periodId }: { periodId: string }) => {
   }
 
   const finished = shown >= ORDER.length;
-  // local step states from `shown`; the AI step stays skipped
+  // local step states from `shown`; the AI step shows what the server says
+  // (bills are read and checked before matching starts, so it's done or unused)
   let index = 0;
   const steps: ShownStep[] = match.steps.map((step) => {
-    if (step.state === "skipped") return step;
+    if (step.key === "ai" || step.state === "skipped") return step;
     const position = index++;
     const state = position < shown || (finished && position === ORDER.length - 1) ? "done" : position === shown ? "active" : "waiting";
     return { ...step, state };

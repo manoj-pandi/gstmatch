@@ -40,3 +40,10 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # AI bill reading (Module 6), demo only: leave off, or set true with a free Gemini key
+      - key: AI_READING_ENABLED
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false

@@ -84,3 +84,22 @@ How the engine handles them (`cd backend; npm run sample-check` prints the table
 - PP-0998 is dated outside November 2026.
 - TOS-404 has an invalid supplier GSTIN (wrong last character).
 - One Zentrix bill has no invoice number.
+
+## Bills for AI reading (Module 6, demo only)
+
+`samples/bills/` has 10 **fake** bills to Acme Traders (27AAPFU0939F1ZV) for November 2026, built by `cd backend; npm run bills`. Every business is made up; the GSTINs pass the check digit but their PANs start with "ZZ". `truth.json` holds what each bill really says.
+
+| File | What it tests |
+|---|---|
+| `01-kestral-KPF-3321.pdf` | Clean PDF. In the November 2B but not in the register, so confirming it turns "only in 2B" into a match. |
+| `02-novaloom-NT-5530.pdf` | Clean PDF, two items, 5% GST. |
+| `03-ironvale-IF-2290-igst.pdf` | Supplier in Delhi: IGST, not CGST + SGST. |
+| `04-pinecrest-PC-0871-wrong-total.pdf` | The bill's own total is ₹100 too high (₹8,388; ₹8,288 is right). The total check marks it Low. |
+| `05-glimmer-GGW-4417-smudged.png` | Photo-like PNG with an ink smudge over the end of the invoice number. |
+| `06-northwind-NTM-1186-rotated.png` | Photo-like PNG, turned about 4° and slightly blurred. |
+| `07-tamarind-TOS-7702-blurry.jpg` | Blurry JPG on beige "paper". |
+| `08-saffronfield-SA-0912-two-pages.pdf` | Two pages: items on page 1, tax and total on page 2. |
+| `09-brightwick-BWC-7904-igst.webp` | WEBP, faded print, Karnataka supplier, IGST at 28%. |
+| `10-velmora-VP-1O05-lookalike.pdf` | Invoice number with a capital O between digits (VP-1O05), easy to read as zero. |
+
+`cd backend; npm run ai-check` sends these to the real Gemini (needs `GEMINI_API_KEY`) and prints, field by field, how many were read right and how many of the wrong ones were flagged for review. Bill files are kept only until you review them, and deleted within 24 hours.

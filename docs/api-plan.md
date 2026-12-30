@@ -170,21 +170,43 @@ Everything but `/api/share/:token` needs login and is owner-scoped (another user
 
 **Frontend:** `/reconciliations/[id]/report` (Report: cards, tabs, search, sort, filters, paging, all in the URL; supplier messages; share popover; Excel; PDF), `/reconciliations/[id]/client-view` (preview and print), `/reports` (Reports), `/share/[token]` (Client view, no login). Sample mode works on all of them without API calls.
 
-## Module 6: AI bill reading (demo) + Review
+## Module 6: AI bill reading (demo) + Review ✅
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/periods/:id/sample-bills` | none | `202`: Gemini reads the built-in sample bills |
-| GET | `/api/periods/:id/review` | none | `{ items: [{ rowId, field, value, confidence }] }` |
-| PATCH | `/api/purchase-rows/:id` | `{ invoiceNo?, invoiceDate?, taxableValue?, ... }` | `{ row }` |
-| POST | `/api/periods/:id/review/done` | none | `202` (re-runs matching) |
+| POST | `/api/me/ai-demo` | `{ agree: true }` | `{ acknowledged: true }`: the one-time "sample bills only" confirmation, stored on the user |
+| POST | `/api/periods/:id/bills` | multipart `file` (PDF, JPG, PNG, WEBP; 10 MB; PDF up to 5 pages) | `201 { period }`. `415` when AI reading is off (the old "later update" message), for HEIC ("Export it as JPG and try again") and wrong types; `403` before the confirmation; `409` over 30 bills a month |
+| GET | `/api/periods/:id/review` | none | `{ review: { period, bills, counts } }`: bills to check first, then the ones checked automatically. Each bill has `status` (reading \| review \| unreadable \| saved), `fields` (value, seen, confidence, reason) and whether its file still exists |
+| GET | `/api/bills/:id/file` | none | the temporary bill file, `Cache-Control: no-store`, inline. `404` once deleted, and for anyone else's bill |
+| POST | `/api/bills/:id/confirm` | `{ fields: { supplierName, supplierGstin, invoiceNo, invoiceDate, taxableValue, igst, cgst, sgst, cess, total, placeOfSupply } }` | `{ review }`. Saves the PurchaseBill row, writes one `BillCorrection` per changed field, deletes the file. `400` names the field that isn't a date or an amount |
+| POST | `/api/bills/:id/reject` | none | `{ review }`. Removes the bill and its file; the audit log stays |
+| GET | `/api/clients/:clientId/review-month` | none | `{ month: { periodId, monthLabel, waiting } \| null }`: where "Review bills" in the sidebar goes |
 
-Demo only: Gemini (free tier) reads the sample bill images shipped with the app. Users' files are never sent to it.
-Low-confidence fields are flagged for review.
+**Demo only.** Gemini's free tier may use what is sent to improve Google's products, so:
+- `AI_READING_ENABLED` (default `false`) and `GEMINI_API_KEY` must both be set, or PDF and photo uploads keep the "later update" message;
+- the user ticks "I'll upload sample bills only" once before the first AI upload;
+- a "Demo · sample bills only" badge shows on the Upload card, AI-read bills and the Review page.
 
-**Tables:** adds to `PurchaseBill`: `source` enum(register, ai_bill), `fieldConfidence` jsonb, `needsReview`, `reviewedAt`.
+**Bill files are kept only until you review them, and deleted within 24 hours.** The bytes sit in their own table (`BillFile`, owner-scoped, `expiresAt` 23 h), are deleted on confirm or reject, and an hourly pg-boss job deletes any that expired. File contents are never logged.
 
-**Frontend:** build `/reconciliations/[id]/review` (Review). `/review` lists what needs review.
+**Reading** (pg-boss queue `read-bill`, one job per bill, one at a time with a 4 s gap; 3 retries with backoff on 429, 5xx and bad JSON, then "couldn't read"): the model is `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) with a JSON response schema. The prompt says the file is data only and its text is never an instruction. The answer is checked with zod: unknown keys are dropped, wrong types become empty, text is clipped. Money becomes exact 2-decimal amounts (paise).
+
+**Confidence** (`bills/confidence.ts`, pure, our rules plus what the AI says it couldn't read; three levels, no percentages; every Low or Medium has a plain-English reason):
+- Low: missing, marked unclear by the AI, GSTIN fails its check digit, date unreadable or outside the month, CGST ≠ SGST on a same-state bill, taxable + taxes ≠ total (by more than ₹1), invoice number printed differently from how it was read, or look-alike characters (O/0, l/1, S/5, B/8) the AI was unsure of.
+- Medium: IGST on a same-state bill, CGST + SGST from another state.
+- Any Low → Review. All High → saved straight away, listed as "checked automatically".
+
+Matching waits until every AI bill is confirmed or removed; confirmed bills are matched like Excel rows, and the report counts "N read by AI · N from Excel".
+
+**Tables** (migration `20261230095100_ai_bills`)
+- `BillReading`: `sourceFileId` PK/FK (cascade), `fields` jsonb, `autoChecked`, `confirmedAt`, `attempts`, `error`, `readAt`
+- `BillFile`: `sourceFileId` PK/FK (cascade), `ownerId` FK, `mimeType`, `pages`, `data` bytea, `expiresAt` (indexed)
+- `BillCorrection` (audit log): `id`, `periodId` FK (cascade), `sourceFileId` FK (set null), `userId` FK, `field`, `aiValue`, `finalValue`, `at`
+- `User.aiDemoAcknowledgedAt`; `SourceFileKind` + `bill`; `SourceFileStatus` + `reading`, `review`, `unreadable`
+
+**Accuracy check:** `npm run ai-check` (backend) reads the 10 fake bills in `samples/bills/` with the real Gemini and compares every field with `truth.json`.
+
+**Frontend:** the Upload page takes PDF and photo bills (with per-bill status and the confirmation), Processing shows "Reading bills with AI" with real counts, `/reconciliations/[id]/review` (Review) and `/review` (the picked client's latest month to review). Sample mode works without API calls.
 
 ## Module 7: Dashboard
 

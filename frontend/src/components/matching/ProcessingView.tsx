@@ -210,7 +210,7 @@ const StepRow = ({ step, number }: { step: ShownStep; number: number }) => {
         <p className={cn("flex flex-wrap items-center gap-2 text-[15px] font-semibold", state === "waiting" || state === "skipped" ? "text-subtle" : "text-ink")}>
           {step.title}
           {state === "skipped" && (
-            <span className="rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[11px] font-semibold text-subtle">Later update</span>
+            <span className="rounded-full bg-[#F2F4F7] px-2 py-0.5 text-[11px] font-semibold text-subtle">Not used</span>
           )}
           <span className="sr-only">
             {state === "done" ? "(done)" : state === "active" ? "(in progress)" : state === "failed" ? "(stopped here)" : state === "skipped" ? "(skipped)" : "(waiting)"}

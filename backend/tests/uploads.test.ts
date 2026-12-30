@@ -82,6 +82,7 @@ describe("periods", () => {
       client: { id: client.id, name: "Acme Traders", gstin: ACME.gstin },
       gstr2b: null,
       purchases: { files: [], rows: 0, warnings: 0 },
+      bills: { files: [], pending: 0, ai: { enabled: false, acknowledged: false, maxBills: 30 } },
       ready: false,
       match: null,
     });

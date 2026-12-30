@@ -29,8 +29,9 @@ export const confirmMappingSchema = z.object({
 
 export type PublicSourceFile = {
   id: string;
-  kind: "gstr2b" | "purchase";
-  status: "staged" | "saved";
+  kind: "gstr2b" | "purchase" | "bill";
+  // bills (Module 6): reading -> review | unreadable -> saved
+  status: "staged" | "saved" | "reading" | "review" | "unreadable";
   name: string;
   size: number;
   rowCount: number;
@@ -59,6 +60,13 @@ export type PeriodSummary = {
     // saved rows across all purchase files, and how many have warnings
     rows: number;
     warnings: number;
+  };
+  // PDF and photo bills read by AI (Module 6)
+  bills: {
+    files: (PublicSourceFile & { autoChecked: boolean; error: string | null })[];
+    // still being read, waiting for review, or unreadable: matching waits for these
+    pending: number;
+    ai: { enabled: boolean; acknowledged: boolean; maxBills: number };
   };
   ready: boolean;
   // the latest matching run (Module 4)
