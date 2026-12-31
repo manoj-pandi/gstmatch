@@ -109,7 +109,8 @@ const SupplierCard = ({ group, index }: { group: SupplierGroup; index: number })
           <p className="tabular font-mono text-xs text-subtle">{group.supplierGstin ?? "No valid GSTIN in your books"}</p>
         </div>
         <p className="tabular text-right text-sm">
-          <strong className={cn(group.amountAtRisk > 0 ? "text-warn" : "text-ink")}>{rupees(group.amountAtRisk)}</strong>
+          {/* e.g. a mismatch where GSTR-2B shows more GST than the bill: nothing to lose, only a value to check */}
+          {group.amountAtRisk > 0 ? <strong className="text-warn">{rupees(group.amountAtRisk)}</strong> : <span className="font-semibold text-subtle">No credit at risk</span>}
           <span className="block text-xs text-subtle">
             {group.issues.length} bill{group.issues.length === 1 ? "" : "s"}
           </span>

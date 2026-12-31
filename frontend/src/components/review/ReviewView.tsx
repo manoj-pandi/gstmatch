@@ -54,7 +54,9 @@ export const ReviewView = ({ view, isSample = false, filesHref, onConfirm, onRej
   const [busy, setBusy] = useState<"confirm" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [askReject, setAskReject] = useState(false);
-  const [allDone, setAllDone] = useState(false);
+  // Start on "All checked" when nothing is left to check, so a reload (or the
+  // page being rebuilt after the last confirm) doesn't fall back to a bill.
+  const [allDone, setAllDone] = useState(() => bills.length > 0 && !bills.some((item) => toCheck(item) || item.status === "reading"));
   const [showBill, setShowBill] = useState(true);
 
   const bill = bills.find((item) => item.id === selectedId) ?? firstToCheck;
@@ -141,13 +143,13 @@ export const ReviewView = ({ view, isSample = false, filesHref, onConfirm, onRej
 
       <div className="@container mt-6">
         <div className="flex flex-wrap items-start gap-5">
-          {/* the bills: a column on wide screens, a row that scrolls on narrow ones */}
-          <ul aria-label="Bills to review" className="flex w-full gap-2 overflow-x-auto pb-1 [scrollbar-width:none] @min-[1000px]:w-60 @min-[1000px]:flex-col @min-[1000px]:overflow-visible @min-[1000px]:pb-0">
+          {/* the bills: a column only when there is still room for the bill (480px+) and the fields (380px) beside it; otherwise a row that scrolls */}
+          <ul aria-label="Bills to review" className="flex w-full gap-2 overflow-x-auto pb-1 [scrollbar-width:none] @min-[1160px]:w-60 @min-[1160px]:flex-col @min-[1160px]:overflow-visible @min-[1160px]:pb-0">
             {bills.map((item, index) => {
               const on = item.id === bill.id;
               const done = item.status === "saved";
               return (
-                <li key={item.id} className="flex-[0_0_230px] @min-[1000px]:flex-none">
+                <li key={item.id} className="flex-[0_0_230px] @min-[1160px]:flex-none">
                   <button
                     type="button"
                     onClick={() => pick(item.id)}
@@ -175,33 +177,36 @@ export const ReviewView = ({ view, isSample = false, filesHref, onConfirm, onRej
             })}
           </ul>
 
-          {/* the bill (collapsible on phones) */}
-          <div className="min-w-0 flex-[2_1_380px]">
+          {/* the bill and what the AI read: side by side when there's room,
+              otherwise stacked with the bill foldable so the fields stay close */}
+          <div className="@container/pane min-w-0 flex-[1_1_480px]">
+          <div className="flex flex-col gap-5 @min-[880px]/pane:flex-row @min-[880px]/pane:items-start">
+          <div className="min-w-0 @min-[880px]/pane:min-w-120 @min-[880px]/pane:flex-1">
             <button
               type="button"
               onClick={() => setShowBill((value) => !value)}
               aria-expanded={showBill}
-              className="mb-2 flex w-full cursor-pointer items-center justify-between rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-semibold text-body sm:hidden"
+              className="mb-2 flex w-full cursor-pointer items-center justify-between rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-semibold text-body @min-[880px]/pane:hidden"
             >
               {showBill ? "Hide the bill" : "Show the bill"}
               <span aria-hidden="true" className={cn("transition-transform", showBill && "rotate-180")}>
                 ⌄
               </span>
             </button>
-            <div className={cn(!showBill && "max-sm:hidden")}>
+            <div className={cn(!showBill && "@max-[880px]/pane:hidden")}>
               <BillViewer key={bill.id} bill={bill} isSample={isSample} />
             </div>
           </div>
 
           {/* what the AI read */}
           {allDone ? (
-            <AllChecked count={bills.length} filesHref={filesHref} />
+            <AllChecked bills={bills} filesHref={filesHref} />
           ) : (
             <form
               key={bill.id}
               onSubmit={(event) => void confirm(event)}
               aria-label="What the AI read"
-              className="flex min-w-0 flex-[1_1_300px] animate-swap flex-col gap-3.5 rounded-2xl border border-line bg-white p-5"
+              className="flex min-w-0 animate-swap flex-col gap-3.5 @min-[880px]/pane:w-95 @min-[880px]/pane:flex-none rounded-2xl border border-line bg-white p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="heading text-lg font-semibold">What the AI read</h2>
@@ -301,6 +306,8 @@ export const ReviewView = ({ view, isSample = false, filesHref, onConfirm, onRej
               </p>
             </form>
           )}
+          </div>
+          </div>
         </div>
       </div>
     </>
@@ -345,8 +352,18 @@ const Notice = ({ tone, children }: { tone: "warn" | "bad" | "ok"; children: Rea
   </div>
 );
 
-const AllChecked = ({ count, filesHref }: { count: number; filesHref: string }) => (
-  <section aria-live="polite" className="flex min-w-0 flex-[1_1_300px] animate-swap flex-col items-start gap-3 rounded-2xl border border-line bg-white p-5">
+// Confirmed bills lose their file at once; a bill checked automatically keeps
+// it (up to 24 hours) so it can still be looked at, so say which is which.
+const filesNote = (bills: ShownBill[]) => {
+  const autoKept = bills.some((bill) => bill.autoChecked && !bill.confirmed && bill.hasFile);
+  if (!autoKept) return bills.length === 1 ? "Its file is deleted." : "Their files are deleted.";
+  return "Files of bills you confirmed are deleted. Bills checked automatically keep their file for up to 24 hours so you can look at them, then it’s deleted.";
+};
+
+const AllChecked = ({ bills, filesHref }: { bills: ShownBill[]; filesHref: string }) => {
+  const count = bills.length;
+  return (
+  <section aria-live="polite" className="flex min-w-0 animate-swap @min-[880px]/pane:w-95 @min-[880px]/pane:flex-none flex-col items-start gap-3 rounded-2xl border border-line bg-white p-5">
     <span className="inline-flex size-11 animate-pop items-center justify-center rounded-full bg-ok-bg text-ok" aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
         <path d="M5 12l5 5 9-10" />
@@ -354,10 +371,11 @@ const AllChecked = ({ count, filesHref }: { count: number; filesHref: string }) 
     </span>
     <h2 className="heading text-lg font-semibold">All checked ✓</h2>
     <p className="text-sm text-muted">
-      {count === 1 ? "The bill is" : `All ${count} bills are`} checked and saved like Excel rows. Their files are deleted. Start matching from the month’s files page.
+      {count === 1 ? "The bill is" : `All ${count} bills are`} checked and saved like Excel rows. {filesNote(bills)} Start matching from the month’s files page.
     </p>
     <Link href={filesHref} className="mt-1 inline-flex items-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-90">
       Back to the month’s files →
     </Link>
   </section>
-);
+  );
+};

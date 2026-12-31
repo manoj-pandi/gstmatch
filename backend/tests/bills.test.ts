@@ -368,6 +368,37 @@ describe("Review", () => {
     expect((await agent.get(`/api/periods/${periodId}`)).body.period.ready).toBe(true);
   });
 
+  const readAutoChecked = async () => {
+    const setup = await withBill({ register: true });
+    readBillWithAi.mockResolvedValueOnce(cleanAnswer());
+    await readBill(setup.fileId, FIRST_TRY);
+    return setup;
+  };
+
+  it("keeps an auto-checked bill's file (for up to a day) so it can still be looked at", async () => {
+    const { agent, periodId, fileId } = await readAutoChecked();
+    const bill = (await agent.get(`/api/periods/${periodId}/review`)).body.review.bills[0];
+    expect(bill).toMatchObject({ status: "saved", autoChecked: true, confirmed: false, hasFile: true });
+    expect((await agent.get(`/api/bills/${fileId}/file`).buffer(true)).status).toBe(200);
+    expect(db.billFile.rows[0].expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 24 * 3600 * 1000);
+  });
+
+  it("confirming an auto-checked bill marks it checked by you and deletes its file", async () => {
+    const { agent, periodId, fileId } = await readAutoChecked();
+    const read = db.billReading.rows[0].fields as Record<string, { value: string | null }>;
+    const typed = Object.fromEntries(Object.entries(read).map(([key, value]) => [key, value.value]));
+
+    const res = await agent.post(`/api/bills/${fileId}/confirm`).send({ fields: typed });
+    expect(res.status).toBe(200);
+    expect(res.body.review.bills[0]).toMatchObject({ status: "saved", autoChecked: true, confirmed: true, hasFile: false });
+    expect(res.body.review.counts.autoChecked).toBe(0);
+    expect(db.billFile.rows).toHaveLength(0);
+    expect((await agent.get(`/api/bills/${fileId}/file`)).status).toBe(404);
+    // nothing changed, so nothing goes in the audit log, and the row isn't doubled
+    expect(db.billCorrection.rows).toHaveLength(0);
+    expect(db.purchaseBill.rows.filter((row) => row.sourceFileId === fileId)).toHaveLength(1);
+  });
+
   it("refuses a value that isn't a date or an amount, naming the field", async () => {
     const { agent, fileId } = await readForReview();
     const res = await agent.post(`/api/bills/${fileId}/confirm`).send({ fields: { invoiceDate: "31st", total: "lots" } });
